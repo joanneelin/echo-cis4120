@@ -1,0 +1,98 @@
+import React from 'react';
+import { View, ScrollView, Pressable, useWindowDimensions } from 'react-native';
+import { Type, s } from '../components/Type';
+import { T, GUT, TOP } from '../theme';
+import { MapCanvas, MapPin } from '../components/MapCanvas';
+import { Dog, Icon } from '../components/Icon';
+import { CAPSULES, YOU, Capsule } from '../data/capsules';
+import { usePosition } from '../location/PositionProvider';
+import { formatDistance } from '../location/gate';
+
+/** Frame 01. The nearest capsule is its own card above the list rather than a
+ *  row in it, which came out of the 11 Nov critique: as a row it carried the
+ *  same weight as the sealed ones. */
+export function Home({ onOpen }: { onOpen: (c: Capsule) => void }) {
+  const { distanceM, stage } = usePosition();
+  const { width } = useWindowDimensions();
+  const nearest = CAPSULES[0];
+  const rest = CAPSULES.slice(1);
+  const inReach = stage !== 'sealed';
+
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={{ paddingBottom: 30 }}>
+      <View style={{ height: 300 }}>
+        <MapCanvas width={width} height={300} />
+        <MapPin x={width * 0.5} y={150} state={inReach ? 'inReach' : 'sealed'} size={36} />
+        <MapPin x={width * 0.77} y={222} state="sealed" />
+        <MapPin x={width * 0.26} y={258} state="opened" />
+
+        <View
+          style={{
+            position: 'absolute', left: GUT, right: GUT, top: TOP,
+            flexDirection: 'row', alignItems: 'center',
+            backgroundColor: T.surface, borderWidth: 1, borderColor: T.line,
+            padding: 12,
+          }}
+        >
+          <Dog width={34} />
+          <View style={{ marginLeft: 10 }}>
+            <Type role="label">{YOU}</Type>
+            <Type role="meta" color="inkMuted">
+              {CAPSULES.length} capsules, {inReach ? '1 in reach' : 'none in reach'}
+            </Type>
+          </View>
+        </View>
+      </View>
+
+      <Type role="meta" color="inkMuted" style={{ marginHorizontal: GUT, marginTop: 20, marginBottom: 8 }}>
+        CLOSEST TO YOU
+      </Type>
+
+      <Pressable
+        onPress={() => onOpen(nearest)}
+        style={{
+          marginHorizontal: GUT, padding: 16,
+          backgroundColor: T.surface,
+          borderWidth: 1, borderColor: inReach ? T.wax : T.line,
+        }}
+      >
+        <Type role="display">{nearest.short}</Type>
+        <Type role="meta" color="inkMuted" style={{ marginTop: 2 }}>{nearest.place}</Type>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 12 }}>
+          <Type role="big" color={inReach ? 'wax' : 'inkMuted'}>{formatDistance(distanceM)}</Type>
+          <Type role="meta" color="inkMuted" style={{ marginLeft: 8 }}>
+            {inReach ? 'away, in reach' : 'away, still sealed'}
+          </Type>
+        </View>
+        <Type role="tag" color="inkMuted" style={{ marginTop: 8 }}>{nearest.backstop}</Type>
+      </Pressable>
+
+      {rest.map((c) => (
+        <View
+          key={c.id}
+          style={{
+            marginHorizontal: GUT, marginTop: 10, padding: 14,
+            flexDirection: 'row', alignItems: 'center',
+            backgroundColor: T.surface, borderWidth: 1, borderColor: T.line,
+            opacity: c.state === 'opened' ? 0.55 : 1,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Type role="label">{c.short}</Type>
+            <Type role="meta" color="inkMuted">{c.note ?? c.place}</Type>
+          </View>
+          <Icon name="pin" size={18} color={c.state === 'opened' ? 'line' : 'glassEdge'} filled />
+        </View>
+      ))}
+
+      <Pressable
+        style={{
+          marginHorizontal: GUT, marginTop: 20, paddingVertical: 15,
+          backgroundColor: T.wax, alignItems: 'center',
+        }}
+      >
+        <Type role="label" color="surface">Seal something new</Type>
+      </Pressable>
+    </ScrollView>
+  );
+}

@@ -1,0 +1,85 @@
+# Echo, coded prototype
+
+CIS 4120 final project. The implementation prototype for the six technical
+requirements approved at Meeting II, listed in
+`../echo-technical-requirements.md`.
+
+## Run it
+
+```bash
+npm install
+npx expo start
+```
+
+Then open **Expo Go** on a phone and scan the QR code. Nothing else is needed:
+no Xcode, no Android Studio, no `eas build`, no Apple developer account. Every
+library Echo uses ships inside Expo Go, which became true the moment the vendor
+map was cut from the requirements.
+
+```bash
+npm test        # the proximity gate's numbers
+npm run typecheck
+```
+
+## Where each requirement lives
+
+| # | Requirement | Files | State |
+|---|---|---|---|
+| 1 | Hello world | `App.tsx` | done |
+| 2 | Hello styles | `src/screens/HelloStyles.tsx`, `src/theme.ts` | done |
+| 3 | Three-stage proximity gate | `src/location/gate.ts`, `PositionProvider.tsx`, `src/components/DevControl.tsx` | done |
+| 4 | Two people at once, sealed until both | `src/presence/usePresence.ts`, `src/supabase/schema.sql` | **local stand-in, needs a Supabase project** |
+| 5 | Camera overlay and retake | not started | |
+| 6 | Pinch and drag to seal the drawn bottle | `src/components/Bottle.tsx` has the art and the fog animation; the gesture is not written | partial |
+
+## The art is a port, not a redraw
+
+`src/components/Bottle.tsx`, `Icon.tsx` and `MapCanvas.tsx` carry the same path
+data as `../figma-plugin/code.js`, and `src/theme.ts` carries the same ten
+colours and nine type roles. The Figma prototype and the coded one are the same
+geometry, so they cannot drift. Nothing here is sourced or generated art.
+
+## Requirement 3, how the demo works
+
+The app asks one question, "how far am I from this capsule", and the answer
+comes from one of two places:
+
+- **set by hand** for the live demo. GPS cannot resolve room-scale distance
+  indoors, so the classroom demo sets the number directly from the dark strip at
+  the bottom of the screen.
+- **the real GPS** via `expo-location`, for the recorded video shot outdoors.
+
+Everything past that number is the real app: the haversine distance, the three
+thresholds, the hysteresis, the ladder and every screen. That is the whole of
+what gets hardcoded.
+
+The gate has hysteresis (`HYSTERESIS` in `gate.ts`) because a GPS fix wanders by
+a few metres on its own, and without it the unlock chatters while the phone sits
+still on a table.
+
+## Requirement 4, what is still needed
+
+`usePresence` is currently local: the other person's arrival is triggered from
+the dev bar. To make it real:
+
+1. Create a project at supabase.com
+2. Run `src/supabase/schema.sql` in its SQL editor
+3. Copy `.env.example` to `.env` and fill in the Project URL and the **anon**
+   key, never the service_role key
+4. Replace the body of `usePresence` with a Realtime subscription on `presence`
+
+The interesting half is in `schema.sql`, not in the app: the policy
+`sealed cards stay sealed` means a phone asking for the other person's card
+before the capsule opens gets **nothing back**. That is checkable by watching
+the network response, which is what requirement 4 asks for.
+
+Two things that bite: Realtime is opt-in per table (the last line of
+`schema.sql`), and a free Supabase project pauses after about a week idle, so
+wake it the day before the demo.
+
+## Note for the team
+
+The spec gives no grace for not being able to debug this. Every file is
+commented with why it is shaped the way it is, and `gate.ts` is pure functions
+with tests precisely so the one piece of real logic can be read and changed
+without a phone in your hand. Start there.
