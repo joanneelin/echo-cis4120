@@ -48,9 +48,25 @@ Requirement 4 needs two people, so it needs two accounts.
 
 ## 5. Give the app the keys
 
-1. Left sidebar, **Project Settings**, then **Data API**
-2. Copy the **Project URL** and the **anon public** key
-3. In this folder: `cp .env.example .env`, then paste both values in
+These live on two different pages.
+
+**The URL.** Left sidebar, **Project Settings**, then **Data API**. The box says
+`https://<ref>.supabase.co/rest/v1/`. The Project URL is that **without the
+`/rest/v1/`** on the end:
+
+```
+https://<ref>.supabase.co
+```
+
+**The key.** Left sidebar, **Project Settings**, then **API Keys**. Depending on
+how new your dashboard is this is labelled either **anon public** (a long JWT
+starting `eyJ`) or **Publishable key** (starting `sb_publishable_`). Either one
+works with supabase-js. Copy that one.
+
+**Never copy `service_role` or anything labelled Secret key.** Those bypass
+every policy in `schema.sql`.
+
+Then in this folder: `cp .env.example .env`, and paste both values in
 
 ```
 EXPO_PUBLIC_SUPABASE_URL=https://xxxxxxxx.supabase.co
