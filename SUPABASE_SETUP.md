@@ -30,8 +30,21 @@ Requirement 4 needs two people, so it needs two accounts.
 ## 4. Seed the capsules
 
 1. **SQL Editor**, new query, paste the whole of `src/supabase/seed.sql`, **Run**
-2. Check it worked: new query, `select capsule_is_open('prairie');`
-   It must return **false**. That is the seal holding
+2. The inserts say **"Success. No rows returned"**. That is correct: `INSERT`
+   does not return rows
+3. Now check it actually landed. New query, paste all of
+   `src/supabase/verify.sql`, Run. You want:
+
+   | capsules | members | presence_rows | sealed_cards | is_open |
+   |---|---|---|---|---|
+   | 3 | 2 | 2 | 2 | false |
+
+   `is_open` being **false** is the seal holding.
+
+   **If members, presence_rows or sealed_cards come back 0,** the seed looked up
+   the two accounts by email, found nothing, and inserted nothing without
+   erroring. Run `select email from auth.users;` and check they are exactly
+   `joanne@echo.test` and `mia@echo.test`
 
 ## 5. Give the app the keys
 
