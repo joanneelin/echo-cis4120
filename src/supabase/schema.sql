@@ -146,3 +146,13 @@ exception
   when duplicate_object then null;
 end
 $$;
+
+-- And this line, which is the one that is easy to miss.
+--
+-- Presence changes arrive as UPDATEs, because the row already exists. To decide
+-- whether a subscriber is allowed to see an UPDATE, Realtime has to evaluate
+-- the row-level security policy against the row, and with the default replica
+-- identity it only receives the primary key. It cannot evaluate the policy, so
+-- it drops the event, and the other phone's arrival never shows up. No error
+-- appears anywhere: it just silently never happens.
+alter table presence replica identity full;

@@ -28,7 +28,7 @@ npm run typecheck
 | 1 | Hello world | `App.tsx` | done |
 | 2 | Hello styles | `src/screens/HelloStyles.tsx`, `src/theme.ts` | done |
 | 3 | Three-stage proximity gate | `src/location/gate.ts`, `PositionProvider.tsx`, `src/components/DevControl.tsx` | done |
-| 4 | Two people at once, sealed until both | `src/presence/usePresence.ts`, `src/supabase/schema.sql` | **local stand-in, needs a Supabase project** |
+| 4 | Two people at once, sealed until both | `src/presence/usePresence.ts`, `src/supabase/schema.sql` | done, 9 checks pass against the live project |
 | 5 | Camera overlay and retake | `src/screens/Retake.tsx`, `src/data/originalPhoto.ts` | done |
 | 6 | Pinch and drag to seal | `src/screens/SealCanvas.tsx`, `src/components/Bottle.tsx` | done |
 
@@ -78,25 +78,37 @@ The gate has hysteresis (`HYSTERESIS` in `gate.ts`) because a GPS fix wanders by
 a few metres on its own, and without it the unlock chatters while the phone sits
 still on a table.
 
-## Requirement 4, what is still needed
+## Requirement 4, and how to prove it
 
-`usePresence` is currently local: the other person's arrival is triggered from
-the dev bar. To make it real:
+Presence is rows in Postgres, and the unlock rule is a row-level security
+policy, not app code. `npm run test:db` signs in as both demo accounts and
+checks the real responses:
 
-1. Create a project at supabase.com
-2. Run `src/supabase/schema.sql` in its SQL editor
-3. Copy `.env.example` to `.env` and fill in the Project URL and the **anon**
-   key, never the service_role key
-4. Replace the body of `usePresence` with a Realtime subscription on `presence`
+```
+ok  sealed: the response contains one card, mine, and not the other
+ok  one phone cannot write the other person's presence row
+ok  capsule_is_open flips to true once both are at the spot
+ok  open: the other person's card is now in the response
+ok  walking away reseals it, and the card stops being delivered
+ok  the other phone's arrival lands in 1275ms, with nothing tapped
+```
 
-The interesting half is in `schema.sql`, not in the app: the policy
-`sealed cards stay sealed` means a phone asking for the other person's card
-before the capsule opens gets **nothing back**. That is checkable by watching
-the network response, which is what requirement 4 asks for.
+It resets the project to sealed when it finishes, so it is safe to run before
+the demo. On the phone, the `proof` tab does the same thing visibly: it asks
+for every sealed card and prints the raw response.
 
-Two things that bite: Realtime is opt-in per table (the last line of
-`schema.sql`), and a free Supabase project pauses after about a week idle, so
-wake it the day before the demo.
+**Setup is in `SUPABASE_SETUP.md`.** Two things in there are load-bearing and
+both fail silently:
+
+- `presence` has to be in the `supabase_realtime` publication
+- `presence` needs `replica identity full`. Changes arrive as UPDATEs, and
+  Realtime has to evaluate the security policy against the row before
+  delivering it. With the default replica identity it only gets the primary
+  key, cannot evaluate, and drops the event. Nothing errors. The other phone's
+  arrival just never arrives
+
+A free Supabase project also pauses after about a week idle, so open the
+dashboard the day before the demo.
 
 ## Note for the team
 

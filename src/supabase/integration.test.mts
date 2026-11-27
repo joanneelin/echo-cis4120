@@ -106,4 +106,42 @@ await setAtSpot('mia@echo.test', false);
   ok('walking away reseals it, and the card stops being delivered');
 }
 
+// The other half of requirement 4: the arrival has to reach the first phone on
+// its own, within about two seconds, with nobody tapping anything. This is the
+// check that catches Realtime not being enabled on the table, which otherwise
+// fails silently and only shows up with two phones in the room.
+{
+  const { c: joanne } = await as('joanne@echo.test');
+
+  const latency = await new Promise<number>((resolve, reject) => {
+    let t0 = 0;
+    const timer = setTimeout(
+      () => reject(new Error(
+        'no realtime event within 8s. Is presence in the supabase_realtime ' +
+        'publication? See the last block of schema.sql',
+      )),
+      8000,
+    );
+
+    const channel = joanne
+      .channel('test:presence')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'presence', filter: `capsule_id=eq.${CAPSULE}` },
+        () => { clearTimeout(timer); joanne.removeChannel(channel); resolve(Date.now() - t0); },
+      )
+      .subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return;
+        t0 = Date.now();
+        // Mia arrives, from her own session, as the second phone would.
+        setAtSpot('mia@echo.test', true).catch(reject);
+      });
+  });
+
+  assert.ok(latency < 4000, `realtime took ${latency}ms, too slow to feel automatic`);
+  ok(`the other phone's arrival lands in ${latency}ms, with nothing tapped`);
+}
+
+await setAtSpot('mia@echo.test', false);
+
 console.log(`\n${n} checks passed. Project left sealed.\n`);
