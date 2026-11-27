@@ -1,26 +1,24 @@
-/** The photo a capsule opens with, which the retake has to be lined up against.
+/** The photo a capsule opens with, which the retake is lined up against.
  *
- *  It is null here on purpose. `moment` in ../../assets has two identifiable
- *  people in it, and the team's consent check is still open, so no photograph of
- *  a person is committed to this repo. The feature works either way: with null,
- *  the overlay uses a drawn stand-in at the same aspect ratio.
+ *  Null by default, and no photograph is committed to this repo. With null the
+ *  overlay falls back to a drawn stand-in at the same aspect ratio, so the
+ *  screen works either way.
  *
- *  To use the real photo, convert it to JPG (Image cannot render HEIC reliably):
+ *  To use a real photo, convert it to JPG first (Image will not render HEIC
+ *  reliably):
  *
  *    mkdir -p assets/capsule
- *    sips -s format jpeg ../assets/moment.HEIC --out assets/capsule/original.jpg
+ *    sips -s format jpeg /path/to/photo.HEIC --out assets/capsule/original.jpg
  *
  *  then change the line below to:
  *
  *    export const ORIGINAL_PHOTO = require('../../assets/capsule/original.jpg');
  *
- *  assets/capsule/ is gitignored, so the photo stays on your machine until the
- *  team decides it can be shared. */
+ *  assets/capsule/ is gitignored. */
 export const ORIGINAL_PHOTO: number | null = null;
 
-/** The original's real aspect ratio, width over height. The overlay must match
- *  it or the retake is being lined up against a stretched image, which would
- *  make the whole alignment meaningless. Measure the real file and set this. */
+/** The original's aspect ratio, width over height. The overlay must match it,
+ *  or the shot is being aligned against a stretched reference. */
 export const ORIGINAL_ASPECT = 3 / 4;
 
 /** How much of the original shows through over the live camera. */

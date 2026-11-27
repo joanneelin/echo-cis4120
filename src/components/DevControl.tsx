@@ -5,12 +5,11 @@ import { T, GUT } from '../theme';
 import { usePosition } from '../location/PositionProvider';
 import { formatDistance } from '../location/gate';
 
-/** The hand-set distance control. This is the one piece that swaps out for the
- *  demo, and it is the whole of what requirement 3 hardcodes.
+/** Sets the distance the app reads, standing in for the GPS.
  *
- *  It sets the distance the app reads. Nothing downstream of it knows or cares
- *  whether that number came from here or from the GPS, which is what makes the
- *  live demo and the outdoor video the same build. */
+ *  Nothing downstream knows or cares whether the number came from here or from
+ *  the sensor, so the app behaves identically either way. Useful indoors, where
+ *  a real fix is accurate to tens of metres at best. */
 const PRESETS: [string, number][] = [
   ['5.2 km', 5200],
   ['1.2 km', 1200],
@@ -46,8 +45,8 @@ export function DevControl() {
         <View style={{ backgroundColor: T.surface, padding: GUT, borderTopWidth: 1, borderTopColor: T.line }}>
           <Type role="head">Position source</Type>
           <Type role="meta" color="inkMuted" style={{ marginTop: 4, marginBottom: 14 }}>
-            Everything past this number is the real app. GPS cannot resolve room
-            scale indoors, so the classroom demo runs on the hand-set value.
+            Everything past this number behaves the same either way. GPS cannot
+            resolve room-scale distance indoors, so set it by hand in here.
           </Type>
 
           {PRESETS.map(([label, m]) => {
@@ -82,7 +81,7 @@ export function DevControl() {
             <Type role="meta" color={mode === 'gps' ? 'glassFog' : 'inkMuted'}>
               {permission === 'denied'
                 ? 'permission was denied, check Settings'
-                : 'for the outdoor video. Expect tens of metres of error indoors'}
+                : 'accurate outdoors. Expect tens of metres of error indoors'}
             </Type>
           </Pressable>
         </View>

@@ -2,14 +2,13 @@ import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, isConfigured } from './client';
 
-/** The two seeded demo accounts. Requirement 4 needs two people, so the demo
- *  needs two sign-ins, one per phone.
+/** The two seeded accounts, so each phone can sign in with one tap.
  *
  *  The password comes from .env, which is gitignored, so it is never written
  *  into a committed file. Note that EXPO_PUBLIC_ values are baked into the JS
  *  bundle: this keeps the password out of git, it does not make it secret.
- *  That is fine here because these are throwaway accounts on a demo project
- *  holding no real data. Do not reuse the pattern for anything that matters. */
+ *  That is acceptable only because these are throwaway accounts holding no real
+ *  data. Do not reuse the pattern for anything that matters. */
 export const DEMO_ACCOUNTS = [
   { label: 'Joanne', email: 'joanne@echo.test' },
   { label: 'Mia', email: 'mia@echo.test' },
@@ -55,7 +54,7 @@ export function useAuth(): AuthState {
   };
 }
 
-/** Which of the two accounts is signed in, for the dev bar label. */
+/** Which of the two accounts is signed in, for the status bar label. */
 export function whoAmI(session: Session | null): string {
   const email = session?.user?.email;
   return DEMO_ACCOUNTS.find((a) => a.email === email)?.label ?? 'nobody';

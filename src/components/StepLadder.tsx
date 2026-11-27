@@ -10,9 +10,8 @@ const STEPS: [string, string][] = [
   ['Retake the photo', 'The lock opens'],
 ];
 
-/** The three conditions, always visible. This is why none of the locked states
- *  need an error message: the screen explains itself by showing the condition
- *  rather than by complaining. */
+/** The three unlock conditions, always visible. Locked states need no error
+ *  message because the screen shows the condition rather than complaining. */
 export function StepLadder({ done }: { done: 0 | 1 | 2 | 3 }) {
   return (
     <View style={{ marginHorizontal: GUT, backgroundColor: T.surface, borderWidth: 1, borderColor: T.line }}>

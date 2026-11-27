@@ -3,8 +3,8 @@ import Svg, { Path, Rect, G } from 'react-native-svg';
 import Animated, { useAnimatedProps, SharedValue } from 'react-native-reanimated';
 import { T } from '../theme';
 
-// Geometry ported from figma-plugin/code.js so the coded build and the Figma
-// prototype are literally the same curve.
+// The bottle outline. viewBox is 120 x 190, so every coordinate below is in
+// that space and the component scales by width alone.
 const BOTTLE_D =
   'M48 32 L48 70 C48 84 18 94 18 114 L18 162 C18 172 30 176 60 176 ' +
   'C90 176 102 172 102 162 L102 114 C102 94 72 84 72 70 L72 32 Z';
@@ -58,8 +58,8 @@ export function Bottle({ width, fog = 1, cork = 'in', contents }: Common & { fog
   );
 }
 
-/** The same bottle with the fog driven by a Reanimated value, which is what
- *  requirement 6 means by the fog clearing smoothly rather than in steps. */
+/** The same bottle with the fog driven by a Reanimated value, so it eases from
+ *  opaque to clear on the UI thread rather than stepping between states. */
 export function AnimatedBottle({
   width,
   fogValue,

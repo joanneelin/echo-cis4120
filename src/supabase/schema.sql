@@ -1,9 +1,8 @@
--- Echo backend. Requirements 4 and the sealed half of it.
--- Paste this into the Supabase SQL editor once, on a new project.
+-- Echo backend schema. Paste into the Supabase SQL editor. Re-runnable.
 --
--- The point of this file: "sealed" is enforced here, not in the app. A phone
--- that asks for a sealed card gets nothing back, so the promise is true at the
--- network layer and we can prove it by looking at the response.
+-- The point of this file: "sealed" is enforced here, not in the app. A client
+-- that asks for a sealed card gets nothing back, so the rule holds no matter
+-- what the interface does.
 
 create table if not exists capsules (
   id        text primary key,
@@ -110,8 +109,8 @@ create policy "members read presence on their capsules"
   on presence for select
   using (is_member(capsule_id));
 
--- A phone can say where it is, and only about itself. This is what makes
--- "Mia is here" impossible to produce from Joanne's phone.
+-- A client can say where it is, and only about itself. This is what stops one
+-- phone claiming the other has arrived.
 create policy "a phone writes only its own presence"
   on presence for insert
   with check (user_id = auth.uid() and is_member(capsule_id));
@@ -121,9 +120,8 @@ create policy "a phone updates only its own presence"
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
--- Requirement 4's second half. You can always read what you yourself sealed,
--- because you wrote it. The other person's card does not leave the database
--- until the capsule is open.
+-- You can always read what you yourself sealed, because you wrote it. The
+-- other person's card does not leave the database until the capsule is open.
 create policy "sealed cards stay sealed"
   on sealed_cards for select
   using (
@@ -137,7 +135,7 @@ create policy "you can seal your own card"
 
 -- ---------------------------------------------------------------- realtime
 -- Realtime is opt-in per table. Without this the other phone's arrival never
--- reaches us and requirement 4 fails silently.
+-- arrives, and nothing reports an error.
 -- Wrapped so the whole file stays re-runnable: adding a table twice is an error.
 do $$
 begin

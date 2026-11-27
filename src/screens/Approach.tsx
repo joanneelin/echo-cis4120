@@ -12,9 +12,8 @@ import { usePosition } from '../location/PositionProvider';
 import { formatDistance, stepsUnlocked } from '../location/gate';
 import { Presence as PresenceState } from '../presence/usePresence';
 
-/** Frames 02 to 07. One screen, because the states are the same screen with
- *  different conditions met, and a Figma prototype needed separate frames only
- *  because it cannot hold state. */
+/** Walking in, arriving, and the glass clearing. One screen rather than
+ *  several, because these are the same layout with different conditions met. */
 export function Approach({
   capsule, presence, onBack, onRetake,
 }: {
@@ -32,8 +31,7 @@ export function Approach({
   const done = stepsUnlocked(stage, themHere);
 
   // The fog is the only thing encoding the unlock state, so it moves only when
-  // both people are actually at the spot, and it moves smoothly rather than in
-  // steps. Requirement 6.
+  // both people are actually at the spot, and it eases rather than stepping.
   const fog = useSharedValue(1);
   useEffect(() => {
     fog.value = withTiming(bothHere ? 0 : 1, { duration: 1600, easing: Easing.inOut(Easing.quad) });

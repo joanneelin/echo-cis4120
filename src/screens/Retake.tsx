@@ -8,9 +8,8 @@ import { T, GUT } from '../theme';
 import { COPY } from '../data/capsules';
 import { ORIGINAL_PHOTO, ORIGINAL_ASPECT, OVERLAY_OPACITY } from '../data/originalPhoto';
 
-/** Requirement 5. The retake is what keeps the unlock from being a geofence
- *  notification: you have to stand where the first photo was taken and line the
- *  shot up again, which is a thing a place can verify and a pin cannot. */
+/** The camera, with the capsule's original photo laid over the live preview so
+ *  the shot can be lined up again from the same spot. */
 export function Retake({ onCaptured, onBack }: { onCaptured: (uri: string) => void; onBack: () => void }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [busy, setBusy] = useState(false);

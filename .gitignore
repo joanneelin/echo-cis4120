@@ -45,3 +45,7 @@ yarn-error.*
 
 # photos of people stay local until the consent check is done
 assets/capsule/
+
+# editor and agent tooling
+AGENTS.md
+.claude/

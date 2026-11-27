@@ -8,9 +8,9 @@ import { CAPSULES, YOU, Capsule } from '../data/capsules';
 import { usePosition } from '../location/PositionProvider';
 import { formatDistance } from '../location/gate';
 
-/** Frame 01. The nearest capsule is its own card above the list rather than a
- *  row in it, which came out of the 11 Nov critique: as a row it carried the
- *  same weight as the sealed ones. */
+/** The map and the capsule list. The nearest capsule is its own card above the
+ *  list rather than a row in it, so the one thing worth acting on does not
+ *  carry the same weight as the sealed ones. */
 export function Home({ onOpen }: { onOpen: (c: Capsule) => void }) {
   const { distanceM, stage } = usePosition();
   const { width } = useWindowDimensions();

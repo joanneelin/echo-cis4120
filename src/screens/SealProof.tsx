@@ -7,14 +7,13 @@ import { T, GUT } from '../theme';
 import { supabase } from '../supabase/client';
 import { DEMO_CAPSULE, CONTENTS } from '../data/capsules';
 
-/** Requirement 4 asks us to show the private messages are withheld at the
- *  network layer and not merely hidden on screen. This screen asks the database
- *  for every sealed card on the capsule and prints exactly what came back.
+/** Shows that the private cards are withheld by the database and not merely
+ *  hidden by the interface.
  *
- *  Sealed, this returns one row: your own card, because you wrote it. The other
- *  person's card is not in the response at all. Once both people are at the
- *  spot it returns two. Nothing in the app decides that; the policy in
- *  schema.sql does, which is why this is worth showing rather than describing. */
+ *  Asks for every sealed card on the capsule and prints exactly what came back.
+ *  Sealed, that is one row, your own, because you wrote it; the other card is
+ *  not in the response at all. Once both people are at the spot it is two.
+ *  The policy in schema.sql decides this, not the app. */
 export function SealProof({ session }: { session: Session | null }) {
   const [rows, setRows] = useState<Record<string, unknown>[] | null>(null);
   const [isOpen, setIsOpen] = useState<boolean | null>(null);

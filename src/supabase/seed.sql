@@ -1,5 +1,5 @@
--- Demo data. Run this AFTER schema.sql, and after creating the two users in
--- Authentication > Users. It looks them up by email so no ids are pasted.
+-- Seed data. Run after schema.sql, and after creating the two users in
+-- Authentication > Users. Looks them up by email so no ids are pasted.
 --
 -- Create these two first, with "Auto Confirm User" ticked:
 --   joanne@echo.test
@@ -11,7 +11,7 @@ insert into capsules (id, place, lat, lng, backstop) values
   ('landsend', 'Lands End, San Francisco',    37.7799, -122.5055, '2026-05-17')
 on conflict (id) do nothing;
 
--- Both people are on the Prairie Creek capsule, which is the one the demo opens.
+-- Both people are on the Prairie Creek capsule, the one the app opens.
 insert into capsule_members (capsule_id, user_id)
 select 'prairie', id from auth.users
 where email in ('joanne@echo.test', 'mia@echo.test')
@@ -36,9 +36,8 @@ from auth.users
 where email in ('joanne@echo.test', 'mia@echo.test')
 on conflict (capsule_id, author_id) do nothing;
 
--- ---------------------------------------------------------------- the proof
--- Requirement 4 asks us to show the cards are withheld at the network layer.
--- This returns false until both presence rows are true:
+-- ---------------------------------------------------------------- checking
+-- Returns false until both presence rows are true:
 --   select capsule_is_open('prairie');
 --
 -- To watch it flip, set one phone's row by hand:

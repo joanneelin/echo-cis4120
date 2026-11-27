@@ -1,6 +1,6 @@
 # Supabase setup
 
-Ten minutes, once. This is the only thing requirement 4 is waiting on.
+Ten minutes, once. Needed for presence and for the sealed cards.
 
 ## 1. Make the project
 
@@ -16,9 +16,9 @@ Ten minutes, once. This is the only thing requirement 4 is waiting on.
 3. It should say Success. If it complains that a policy already exists, the file
    has been run before and that is fine
 
-## 3. Make the two demo accounts
+## 3. Make the two accounts
 
-Requirement 4 needs two people, so it needs two accounts.
+The unlock condition involves two people, so it needs two accounts.
 
 1. Left sidebar, **Authentication**, then **Users**, then **Add user**,
    then **Create new user**
@@ -74,7 +74,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJhbG...
 ```
 
 **Never copy the `service_role` key.** It ignores every security rule in
-`schema.sql`, which would make requirement 4 a lie.
+`schema.sql`, which is the only thing keeping the sealed cards sealed.
 
 4. Restart with the cache cleared, because env values are baked into the bundle:
 
@@ -82,19 +82,23 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJhbG...
 npx expo start -c
 ```
 
-## 6. Send me the two values
+## 6. Check it
 
-Paste the Project URL and the anon key back into the chat and I will wire
-`usePresence` to Realtime and add the panel that shows the withheld response, so
-requirement 4 can be demonstrated rather than described.
+```bash
+npm run test:db
+```
 
-The anon key is meant to be public, it ships inside the app either way, and the
-row-level security policies are what actually protect the data.
+Nine checks, against the real project. It signs in as both accounts and
+verifies what the database actually returns: one card while sealed, both once
+both are at the spot, that one client cannot write the other's presence row,
+and that the arrival propagates in about a second. It resets the project to
+sealed when it finishes.
 
 ## Two things that will bite
 
-**Realtime is opt-in per table.** The last line of `schema.sql` does it. Without
-it, the other phone's arrival never arrives and requirement 4 fails silently.
+**Realtime is opt-in per table,** and `presence` needs `replica identity full`.
+The last block of `schema.sql` does both. Without them the other phone's
+arrival never arrives and nothing reports an error.
 
 **A free project pauses after about a week of no traffic.** Open the dashboard
-the day before the demo to wake it. Meeting III is 30 Nov to 3 Dec.
+to wake it before you need it.

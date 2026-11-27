@@ -2,8 +2,8 @@ import React from 'react';
 import Svg, { Path, Rect, Circle, Ellipse } from 'react-native-svg';
 import { T, ColorToken } from '../theme';
 
-// The ten icons. Drawn by us as paths, which is why no icon library and no
-// AI-generated image appears anywhere in the project.
+// The ten icons, as paths on a 24 x 24 grid. No icon library: keeping them here
+// means they inherit the palette and scale cleanly at any size.
 export const ICONS = {
   back:    'M15 4 L7 12 L15 20',
   close:   'M5 5 L19 19 M19 5 L5 19',

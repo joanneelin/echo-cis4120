@@ -1,9 +1,8 @@
 // The proximity gate. Pure functions, no React and no React Native imports, so
-// this file runs under plain node and is covered by gate.test.js.
+// this file runs under plain node and is covered by gate.test.mts.
 //
-// Requirement 3. The thresholds are product numbers, not demo numbers: 15 m is
-// chosen against real GPS accuracy under tree cover, which is where the example
-// capsule is.
+// 15 m is set against real GPS accuracy, which is roughly 5 to 20 m in the open
+// and worse under tree cover. Anything tighter sits inside the error.
 
 export type Coord = { lat: number; lng: number };
 export type Stage = 'sealed' | 'inReach' | 'atSpot';
@@ -51,8 +50,8 @@ export function formatDistance(distanceM: number): string {
   return `${(distanceM / 1000).toFixed(1)} km`;
 }
 
-/** Which of the three ladder steps are unlocked at a given stage. Step 3 needs
- *  the retake, so the gate alone never unlocks it. */
+/** How many of the three ladder steps are unlocked. Step 3 needs the retake,
+ *  so proximity alone never unlocks it. */
 export function stepsUnlocked(stage: Stage, bothPresent: boolean): 0 | 1 | 2 {
   if (stage === 'sealed') return 0;
   if (stage === 'inReach') return 1;

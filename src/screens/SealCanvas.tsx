@@ -11,13 +11,11 @@ import { Padlock, Heart, Doodle } from '../components/Icon';
 import { T, GUT } from '../theme';
 import { CONTENTS, COPY } from '../data/capsules';
 
-/** Requirement 6. The sealing gesture is the main reason Echo is not a form,
- *  and the check-in feedback said the interaction was reading as one, so this
- *  is the screen that answer lives on.
+/** Pinch and drag the canvas into the bottle to seal it.
  *
- *  Both handlers are worklets, so the tracking runs on the UI thread and keeps
- *  up even while JavaScript is busy. That is what "60 fps with no stutter"
- *  means here: it is a property of where the code runs, not of how fast it is. */
+ *  Both handlers are worklets, so tracking runs on the UI thread and keeps up
+ *  even while JavaScript is busy. The commit threshold is two conditions at
+ *  once, small enough and close enough, and anything short of it springs back. */
 
 const COMMIT_SCALE = 0.42;   // small enough to fit through the neck
 const COMMIT_RADIUS = 90;    // and close enough to the bottle to count

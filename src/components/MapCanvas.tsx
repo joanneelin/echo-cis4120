@@ -5,9 +5,8 @@ import { T } from '../theme';
 import { Icon } from './Icon';
 import { CapsuleState } from '../data/capsules';
 
-/** The stylised map, ported from the plugin. No sourced tiles, so nothing to
- *  license, nothing to key, and it stays on palette. This is what replaced
- *  Mapbox once the capsule coordinates became hardcoded. */
+/** A stylised map drawn as vectors. No tile service, so no API key, no network
+ *  request and no licensing, and it takes the palette like everything else. */
 export function MapCanvas({ width, height }: { width: number; height: number }) {
   return (
     <Svg width={width} height={height} viewBox="0 0 390 520" preserveAspectRatio="xMidYMid slice">
@@ -34,7 +33,7 @@ const TONE: Record<CapsuleState, 'wax' | 'glassEdge' | 'line'> = {
 };
 
 /** A pin in the colour of the state its capsule is in. The in-reach pin also
- *  gets a halo, so the nearest capsule is findable without reading. */
+ *  gets a halo, so the nearest capsule is findable without reading labels. */
 export function MapPin({
   x, y, state, size = 30,
 }: { x: number; y: number; state: CapsuleState; size?: number }) {

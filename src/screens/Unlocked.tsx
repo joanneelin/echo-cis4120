@@ -6,10 +6,8 @@ import { Padlock, Heart, Doodle, Dog, Cat } from '../components/Icon';
 import { T, GUT } from '../theme';
 import { CONTENTS, YOU, THEM } from '../data/capsules';
 
-/** Frames 11 to 13. What was sealed inside, now that the retake has opened it.
- *  The two private cards arrive face down and turn over on a tap, because the
- *  point of the mechanic is that each person wrote something the other had not
- *  read until this moment. */
+/** What was sealed inside, now that the retake has opened it. The two private
+ *  cards arrive face down and turn over on a tap. */
 export function Unlocked({ retakeUri, onAddLayer }: { retakeUri: string | null; onAddLayer: () => void }) {
   const [turned, setTurned] = useState<Record<number, boolean>>({});
 

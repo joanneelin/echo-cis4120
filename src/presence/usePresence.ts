@@ -2,26 +2,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase/client';
 
-/** Requirement 4. Two people at the spot at once, over the network.
+/** Who is at the spot right now, for a given capsule.
  *
  *  Two implementations behind one shape, the same way the position source
- *  works. With no Supabase project configured it runs locally so the rest of
- *  the app is still demonstrable; with one, presence is real rows in Postgres
- *  and the other phone's arrival arrives over Realtime.
+ *  works. With no Supabase project configured it runs locally so the app still
+ *  runs; with one, presence is rows in Postgres and the other phone's arrival
+ *  comes over a Realtime channel.
  *
- *  Note what is deliberately NOT here: a way to fake the other person. In
- *  Supabase mode the row-level security policy means this phone can only write
- *  its own presence row, so "Mia is here" cannot be produced from Joanne's
- *  phone at all. That is the rule working, not a missing feature. */
+ *  Note what is deliberately absent: a way to set the other person's presence.
+ *  The row-level security policy lets a client write only its own row, so one
+ *  phone cannot claim the other has arrived. */
 export type Presence = {
   youHere: boolean;
   themHere: boolean;
   told: boolean;
   backend: 'supabase' | 'local';
-  /** Driven by the proximity gate, not by a button. */
+  /** Driven by the proximity gate, not by a tap. */
   setAtSpot: (atSpot: boolean) => void;
   tellThem: () => void;
-  /** Local mode only. In Supabase mode the second phone does this. */
+  /** Local mode only. With a backend, the second phone writes its own row. */
   themArriveLocally: () => void;
 };
 

@@ -1,6 +1,6 @@
-// Design tokens. These are the same ten colours and nine type roles that the
-// Figma plugin uses, ported from figma-plugin/code.js so the two cannot drift.
-// Requirement 2 renders every one of them.
+// Design tokens. Ten colours and nine type roles. Everything visual in the app
+// resolves to something in this file, so changing a value here changes it
+// everywhere. The style guide screen renders all of them.
 
 export const T = {
   ink:       '#1C2321',

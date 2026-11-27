@@ -5,8 +5,8 @@ import { T, TOKEN_NOTE, ROLES, Role, ColorToken, GUT } from '../theme';
 import { Icon, ICON_NAMES, Padlock, Heart, Doodle, Dog, Cat } from '../components/Icon';
 import { Bottle } from '../components/Bottle';
 
-/** Requirement 2, "Hello styles": one example of everything in the style guide.
- *  Read this screen next to the Figma style guide board. */
+/** One example of everything in the style guide: every colour, every type role
+ *  at its real size, every icon, and the drawn components in each state. */
 export function HelloStyles() {
   const colors = Object.keys(T) as ColorToken[];
   const roles = Object.keys(ROLES) as Role[];

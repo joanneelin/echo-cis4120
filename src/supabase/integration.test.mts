@@ -1,11 +1,10 @@
 // Integration test against the real Supabase project. Needs .env filled in.
 //   npm run test:db
 //
-// This is the test that matters: it proves the sealed-cards policy actually
-// withholds rows, by asking for them as a real signed-in user rather than
-// trusting the app. Requirement 4.
+// Checks the sealed-cards policy actually withholds rows, by asking for them
+// as a signed-in user rather than trusting the app.
 //
-// It leaves the project as it found it: both presence rows back to false.
+// Leaves the project as it found it: both presence rows back to false.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
@@ -106,10 +105,9 @@ await setAtSpot('mia@echo.test', false);
   ok('walking away reseals it, and the card stops being delivered');
 }
 
-// The other half of requirement 4: the arrival has to reach the first phone on
-// its own, within about two seconds, with nobody tapping anything. This is the
-// check that catches Realtime not being enabled on the table, which otherwise
-// fails silently and only shows up with two phones in the room.
+// The arrival has to reach the other client on its own, within a couple of
+// seconds. This catches Realtime not being enabled on the table, which fails
+// silently and otherwise only shows up with two phones in the room.
 {
   const { c: joanne } = await as('joanne@echo.test');
 
@@ -133,7 +131,7 @@ await setAtSpot('mia@echo.test', false);
       .subscribe((status) => {
         if (status !== 'SUBSCRIBED') return;
         t0 = Date.now();
-        // Mia arrives, from her own session, as the second phone would.
+        // The second account arrives, from its own session.
         setAtSpot('mia@echo.test', true).catch(reject);
       });
   });

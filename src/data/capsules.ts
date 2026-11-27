@@ -1,8 +1,8 @@
 import { Coord } from '../location/gate';
 
-// Hardcoded, and the spec allows it: a person using the app cannot tell these
-// three capsules were not authored in it. Copy mirrors echo-content-sheet.md.
-// Place names are still Joanne's to confirm.
+// The three seeded capsules and all the copy they display. Hardcoded: there is
+// no authoring flow yet, and nothing in the app depends on where these came
+// from.
 
 export const YOU = 'Joanne';
 export const THEM = 'Mia';
@@ -54,7 +54,7 @@ export const CAPSULES: Capsule[] = [
   },
 ];
 
-/** The one the demo opens. */
+/** The capsule the app opens by default. */
 export const DEMO_CAPSULE = CAPSULES[0];
 
 // What is sealed inside it, revealed only after the retake.

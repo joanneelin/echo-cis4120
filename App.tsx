@@ -57,8 +57,8 @@ function Shell() {
   const { stage } = usePosition();
   const presence = usePresence(DEMO_CAPSULE.id, auth.session);
 
-  // Presence follows the proximity gate rather than a button, which is what
-  // requirement 4 means by "without either person tapping anything".
+  // Presence follows the proximity gate rather than a tap: arriving somewhere
+  // is the event, so nobody has to tell the app they got there.
   const { setAtSpot } = presence;
   useEffect(() => { setAtSpot(stage === 'atSpot'); }, [stage, setAtSpot]);
 
@@ -100,8 +100,7 @@ function Shell() {
   );
 }
 
-/** Which of the two demo accounts this phone is. One tap each, because on demo
- *  day there are two phones and no time to type. */
+/** Which of the two seeded accounts this phone is signed in as. */
 function AccountBar({
   auth, presence,
 }: { auth: ReturnType<typeof useAuth>; presence: ReturnType<typeof usePresence> }) {
@@ -133,9 +132,8 @@ function AccountBar({
         ))
       )}
 
-      {/* Local mode only. With Supabase, the policy means this phone physically
-          cannot write the other person's presence row, so the button would be
-          a lie. The second phone does it. */}
+      {/* Local mode only. With a backend the policy forbids writing another
+          user's presence row, so this button would not work. */}
       {local && !presence.themHere && (
         <Pressable onPress={presence.themArriveLocally} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
           <Type role="meta" color="wax">{THEM} arrives</Type>

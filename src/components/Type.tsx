@@ -3,7 +3,7 @@ import { Text as RNText, TextProps, StyleSheet } from 'react-native';
 import { ROLES, Role, T, ColorToken } from '../theme';
 
 // TextProps already has a `role` for accessibility, so it is omitted here:
-// in this codebase "role" means one of the nine type roles from the style guide.
+// in this codebase "role" means one of the nine type roles in theme.ts.
 type Props = Omit<TextProps, 'role'> & {
   role?: Role;
   color?: ColorToken;

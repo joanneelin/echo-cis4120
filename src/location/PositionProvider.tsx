@@ -2,13 +2,15 @@ import React, { createContext, useContext, useEffect, useRef, useState, useCallb
 import * as Location from 'expo-location';
 import { Coord, Stage, haversineMetres, nextStage } from './gate';
 
-/** Requirement 3's "one piece swaps out for the demo".
+/** Where the distance to a capsule comes from.
  *
  *  'gps'    reads the phone's real position with expo-location.
- *  'manual' takes the distance from a control we set by hand.
+ *  'manual' takes the distance from a control set by hand.
  *
- *  Everything past the `distanceM` this provider publishes is the real app, so
- *  the gate, the ladder and every screen behave identically in both modes. */
+ *  Everything downstream of the `distanceM` this publishes is identical in both
+ *  modes, so swapping the source changes nothing about how the app behaves.
+ *  Manual is the default because GPS cannot resolve room-scale distance
+ *  indoors, where it falls back to wifi positioning and tens of metres. */
 export type Mode = 'gps' | 'manual';
 export type Permission = 'unknown' | 'granted' | 'denied';
 
@@ -62,8 +64,8 @@ export function PositionProvider({
     setDistanceM(Math.max(0, m));
   }, []);
 
-  // Live GPS. Only subscribes while mode is 'gps', so the demo never waits on a
-  // fix it does not need.
+  // Only subscribes while mode is 'gps', so nothing waits on a fix it does not
+  // need.
   useEffect(() => {
     if (mode !== 'gps') return;
     let sub: Location.LocationSubscription | null = null;

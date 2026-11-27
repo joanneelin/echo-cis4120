@@ -1,4 +1,4 @@
--- Run this after seed.sql. Unlike the inserts, this returns a row you can read.
+-- Run after seed.sql. Unlike the inserts, this returns a row you can read.
 -- Expected: 3 capsules, 2 members, 2 presence rows, 2 sealed cards, is_open false.
 --
 -- If members/presence/cards come back 0, the seed found no matching users and
