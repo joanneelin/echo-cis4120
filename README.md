@@ -17,9 +17,23 @@ library Echo uses ships inside Expo Go, which became true the moment the vendor
 map was cut from the requirements.
 
 ```bash
-npm test        # the proximity gate's numbers
+npm test          # the proximity gate's numbers, no phone needed
+npm run test:db   # the sealed-cards policy, against the real project
 npm run typecheck
 ```
+
+## Running it on a computer instead
+
+```bash
+npx expo start --web
+```
+
+Everything works in a browser except the seal gesture, which needs two fingers
+and so needs a phone. The retake screen uses the webcam, which is enough to
+check the overlay and the corner marks.
+
+Useful for development, but **the demo has to be on phones**: the assignment's
+demo checklist says no mobile apps on laptops.
 
 ## Where each requirement lives
 
