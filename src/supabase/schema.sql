@@ -34,7 +34,9 @@ create table if not exists sealed_cards (
   capsule_id text not null references capsules(id) on delete cascade,
   author_id  uuid not null references auth.users(id) on delete cascade,
   body       text not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- one card per person per capsule, which is the mechanic
+  unique (capsule_id, author_id)
 );
 
 -- ---------------------------------------------------------------- the rule
