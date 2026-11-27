@@ -29,8 +29,29 @@ npm run typecheck
 | 2 | Hello styles | `src/screens/HelloStyles.tsx`, `src/theme.ts` | done |
 | 3 | Three-stage proximity gate | `src/location/gate.ts`, `PositionProvider.tsx`, `src/components/DevControl.tsx` | done |
 | 4 | Two people at once, sealed until both | `src/presence/usePresence.ts`, `src/supabase/schema.sql` | **local stand-in, needs a Supabase project** |
-| 5 | Camera overlay and retake | not started | |
-| 6 | Pinch and drag to seal the drawn bottle | `src/components/Bottle.tsx` has the art and the fog animation; the gesture is not written | partial |
+| 5 | Camera overlay and retake | `src/screens/Retake.tsx`, `src/data/originalPhoto.ts` | done |
+| 6 | Pinch and drag to seal | `src/screens/SealCanvas.tsx`, `src/components/Bottle.tsx` | done |
+
+The flow runs end to end: home, walk in, arrive alone, nudge, both present and
+the glass clears, retake the photo, read what was sealed, add a layer, pinch it
+back into the bottle, corked and locked, home.
+
+`src/screens/Unlocked.tsx` is the reveal in the middle. It is not one of the six
+requirements, but without it the camera and the seal have nothing between them.
+
+## The photo the retake lines up against
+
+`assets/moment` has two identifiable people in it and the team's consent check is
+still open, so **no photograph of a person is committed to this repo.** The
+overlay falls back to a drawn stand-in at the same aspect ratio, so the feature
+works and demos either way.
+
+To use the real one, see the comment at the top of `src/data/originalPhoto.ts`.
+It is one `require` to change, and `assets/capsule/` is gitignored. Convert HEIC
+to JPG first: `Image` will not render HEIC reliably.
+
+Set `ORIGINAL_ASPECT` in that file to the real photo's width over height, or the
+retake is being aligned against a stretched reference.
 
 ## The art is a port, not a redraw
 

@@ -12,12 +12,15 @@ import { Type } from './src/components/Type';
 import { HelloStyles } from './src/screens/HelloStyles';
 import { Home } from './src/screens/Home';
 import { Approach } from './src/screens/Approach';
+import { Retake } from './src/screens/Retake';
+import { Unlocked } from './src/screens/Unlocked';
+import { SealCanvas } from './src/screens/SealCanvas';
 import { PositionProvider, usePosition } from './src/location/PositionProvider';
 import { DevControl } from './src/components/DevControl';
 import { usePresence } from './src/presence/usePresence';
 import { DEMO_CAPSULE, THEM } from './src/data/capsules';
 
-type ScreenName = 'home' | 'approach' | 'styles';
+type ScreenName = 'home' | 'approach' | 'retake' | 'unlocked' | 'seal' | 'styles';
 
 export default function App() {
   const [loaded] = useFonts({
@@ -46,6 +49,7 @@ export default function App() {
 
 function Shell() {
   const [screen, setScreen] = useState<ScreenName>('home');
+  const [retakeUri, setRetakeUri] = useState<string | null>(null);
   const presence = usePresence(DEMO_CAPSULE.id);
   const { stage } = usePosition();
 
@@ -58,9 +62,19 @@ function Shell() {
             capsule={DEMO_CAPSULE}
             presence={presence}
             onBack={() => setScreen('home')}
-            onRetake={() => {}}
+            onRetake={() => setScreen('retake')}
           />
         )}
+        {screen === 'retake' && (
+          <Retake
+            onBack={() => setScreen('approach')}
+            onCaptured={(uri) => { setRetakeUri(uri); setScreen('unlocked'); }}
+          />
+        )}
+        {screen === 'unlocked' && (
+          <Unlocked retakeUri={retakeUri} onAddLayer={() => setScreen('seal')} />
+        )}
+        {screen === 'seal' && <SealCanvas onDone={() => setScreen('home')} />}
         {screen === 'styles' && <HelloStyles />}
       </View>
 
@@ -71,7 +85,7 @@ function Shell() {
           borderTopWidth: 1, borderTopColor: T.line, backgroundColor: T.surface,
         }}
       >
-        {(['home', 'approach', 'styles'] as ScreenName[]).map((n) => (
+        {(['home', 'approach', 'retake', 'unlocked', 'seal', 'styles'] as ScreenName[]).map((n) => (
           <Pressable key={n} onPress={() => setScreen(n)} style={{ paddingVertical: 10, paddingHorizontal: 14 }}>
             <Type role="meta" color={screen === n ? 'glassEdge' : 'inkMuted'}>{n}</Type>
           </Pressable>

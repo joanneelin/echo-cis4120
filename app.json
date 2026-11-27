@@ -22,7 +22,19 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Echo needs the camera so you can line the new photo up with the one the capsule was sealed with."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Echo needs your location to tell when you are at the place a capsule is pinned to."
+        }
+      ]
     ]
   }
 }
