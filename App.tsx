@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View, Pressable, ActivityIndicator, ScrollView } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -15,15 +15,13 @@ import { Approach } from './src/screens/Approach';
 import { Retake } from './src/screens/Retake';
 import { Unlocked } from './src/screens/Unlocked';
 import { SealCanvas } from './src/screens/SealCanvas';
-import { SealProof } from './src/screens/SealProof';
 import { PositionProvider, usePosition } from './src/location/PositionProvider';
 import { DevControl } from './src/components/DevControl';
 import { usePresence } from './src/presence/usePresence';
-import { useAuth, whoAmI, DEMO_ACCOUNTS } from './src/supabase/auth';
 import { DEMO_CAPSULE, THEM } from './src/data/capsules';
 
-type ScreenName = 'home' | 'approach' | 'retake' | 'unlocked' | 'seal' | 'proof' | 'styles';
-const SCREENS: ScreenName[] = ['home', 'approach', 'retake', 'unlocked', 'seal', 'proof', 'styles'];
+type ScreenName = 'home' | 'approach' | 'retake' | 'unlocked' | 'seal' | 'styles';
+const SCREENS: ScreenName[] = ['home', 'approach', 'retake', 'unlocked', 'seal', 'styles'];
 
 export default function App() {
   const [loaded] = useFonts({
@@ -53,14 +51,14 @@ export default function App() {
 function Shell() {
   const [screen, setScreen] = useState<ScreenName>('home');
   const [retakeUri, setRetakeUri] = useState<string | null>(null);
-  const auth = useAuth();
-  const { stage } = usePosition();
-  const presence = usePresence(DEMO_CAPSULE.id, auth.session);
+  const { stage, setManualDistance } = usePosition();
+  const presence = usePresence(stage === 'atSpot');
 
-  // Presence follows the proximity gate rather than a tap: arriving somewhere
-  // is the event, so nobody has to tell the app they got there.
-  const { setAtSpot } = presence;
-  useEffect(() => { setAtSpot(stage === 'atSpot'); }, [stage, setAtSpot]);
+  function finishDemo() {
+    setRetakeUri(null);
+    setManualDistance(1200);
+    setScreen('home');
+  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: T.paper }}>
@@ -81,12 +79,16 @@ function Shell() {
           />
         )}
         {screen === 'unlocked' && <Unlocked retakeUri={retakeUri} onAddLayer={() => setScreen('seal')} />}
-        {screen === 'seal' && <SealCanvas onDone={() => setScreen('home')} />}
-        {screen === 'proof' && <SealProof session={auth.session} />}
+        {screen === 'seal' && <SealCanvas onDone={finishDemo} />}
         {screen === 'styles' && <HelloStyles />}
       </View>
 
-      <AccountBar auth={auth} presence={presence} />
+      {screen === 'approach' && stage === 'atSpot' && !presence.themHere && (
+        <Pressable accessibilityRole="button" onPress={presence.arrive}
+          style={{ backgroundColor: T.sand, padding: 12, alignItems: 'center' }}>
+          <Type role="label" color="wax">{THEM} arrives</Type>
+        </Pressable>
+      )}
       <DevControl />
       <ScrollView horizontal showsHorizontalScrollIndicator={false}
         style={{ flexGrow: 0, borderTopWidth: 1, borderTopColor: T.line, backgroundColor: T.surface }}>
@@ -97,52 +99,5 @@ function Shell() {
         ))}
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-/** Which of the two seeded accounts this phone is signed in as. */
-function AccountBar({
-  auth, presence,
-}: { auth: ReturnType<typeof useAuth>; presence: ReturnType<typeof usePresence> }) {
-  const me = whoAmI(auth.session);
-  const local = presence.backend === 'local';
-
-  return (
-    <View
-      style={{
-        flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap',
-        paddingHorizontal: 13, paddingVertical: 6,
-        backgroundColor: T.sand, borderTopWidth: 1, borderTopColor: T.line,
-      }}
-    >
-      <Type role="meta" color="inkMuted">
-        {local ? 'no backend, running locally' : `signed in as ${me}`}
-      </Type>
-      <View style={{ flex: 1 }} />
-
-      {auth.session ? (
-        <Pressable onPress={auth.signOut} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-          <Type role="meta" color="wax">sign out</Type>
-        </Pressable>
-      ) : (
-        DEMO_ACCOUNTS.map((a) => (
-          <Pressable key={a.email} onPress={() => auth.signInAs(a.email)} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-            <Type role="meta" color="glassEdge">be {a.label}</Type>
-          </Pressable>
-        ))
-      )}
-
-      {/* Local mode only. With a backend the policy forbids writing another
-          user's presence row, so this button would not work. */}
-      {local && !presence.themHere && (
-        <Pressable onPress={presence.themArriveLocally} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-          <Type role="meta" color="wax">{THEM} arrives</Type>
-        </Pressable>
-      )}
-
-      {auth.error && (
-        <Type role="meta" color="wax" style={{ width: '100%', marginTop: 4 }}>{auth.error}</Type>
-      )}
-    </View>
   );
 }

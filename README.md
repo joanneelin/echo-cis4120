@@ -1,13 +1,7 @@
 # Echo
 
-A phone app for memory capsules pinned to a place. Two people photograph a
-moment and each seal a private message into a capsule fixed to those
-coordinates. It stays sealed until both of them are back at the spot together,
-or until a backstop date passes. On opening, the original photo is laid over
-the live camera so the shot can be lined up again, and the new photo goes in as
-another layer.
-
-React Native, Expo, TypeScript, Supabase.
+A single-phone memory capsule demo built with React Native, Expo, and TypeScript.
+Play as Joanne returning to Prairie Creek and simulate Mia's arrival on the same phone.
 
 ## Run it
 
@@ -21,7 +15,6 @@ and no native build: every library here ships inside Expo Go.
 
 ```bash
 npm test          # the proximity gate, pure functions, no phone needed
-npm run test:db   # the sealed-cards policy, against the real project
 npm run typecheck
 ```
 
@@ -35,8 +28,7 @@ App.tsx                      screens, the status bars, and the gate wiring
 src/theme.ts                 10 colours, 9 type roles. Everything resolves here
 src/location/gate.ts         distance, thresholds, hysteresis. Pure, tested
 src/location/PositionProvider.tsx   publishes one distance, GPS or hand-set
-src/presence/usePresence.ts  who is at the spot, local or over Realtime
-src/supabase/schema.sql      tables, the unlock rule, the security policies
+src/presence/usePresence.ts  Mia's simulated arrival and notification state
 src/components/              the drawn art: bottle, icons, map, ladder
 src/screens/                 home, approach, retake, unlocked, seal, styles
 ```
@@ -60,31 +52,14 @@ hand. Everything downstream is identical either way. The hand-set source exists
 because GPS cannot resolve room-scale distance indoors, where it falls back to
 wifi positioning.
 
-## How the seal works
+## Single-phone walkthrough
 
-A capsule's private cards are withheld by the database, not by the interface.
-`capsule_is_open()` in `schema.sql` is true when every member of a capsule is at
-the spot, or when the backstop date has passed, and the select policy on
-`sealed_cards` returns the other person's card only when that holds.
+1. Open Prairie Creek and tap the dark distance strip. Choose **240 m** to see the capsule come into reach, then **8 m** to arrive.
+2. Tap **Mia arrives**, then **Recreate the moment**. Allow camera access and take the photo.
+3. Turn over the cards, tap **Add a new layer, and reseal it**, then pinch and drag the memory into the bottle.
+4. Tap **Done** to return home at the starting distance for another walkthrough.
 
-So a client asking for a sealed card gets a response that simply does not
-contain it. `npm run test:db` checks exactly this, and the `proof` screen in the
-app prints the raw response.
-
-A client can also only ever write its own presence row, so one phone cannot
-claim the other has arrived.
-
-## Backend setup
-
-See `SUPABASE_SETUP.md`. Two steps in there fail silently if missed:
-
-- `presence` must be in the `supabase_realtime` publication
-- `presence` needs `replica identity full`. Presence changes arrive as UPDATEs,
-  and Realtime evaluates the security policy against the row before delivering
-  it. With the default replica identity it receives only the primary key,
-  cannot evaluate, and drops the event with no error anywhere
-
-A free Supabase project also pauses after about a week of no traffic.
+The cards are bundled sample content. Mia's presence and the current photo URI stay in app memory.
 
 ## Photos
 

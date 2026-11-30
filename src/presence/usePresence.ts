@@ -1,112 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Session } from '@supabase/supabase-js';
-import { supabase } from '../supabase/client';
+import { useEffect, useState } from 'react';
 
-/** Who is at the spot right now, for a given capsule.
- *
- *  Two implementations behind one shape, the same way the position source
- *  works. With no Supabase project configured it runs locally so the app still
- *  runs; with one, presence is rows in Postgres and the other phone's arrival
- *  comes over a Realtime channel.
- *
- *  Note what is deliberately absent: a way to set the other person's presence.
- *  The row-level security policy lets a client write only its own row, so one
- *  phone cannot claim the other has arrived. */
-export type Presence = {
-  youHere: boolean;
-  themHere: boolean;
-  told: boolean;
-  backend: 'supabase' | 'local';
-  /** Driven by the proximity gate, not by a tap. */
-  setAtSpot: (atSpot: boolean) => void;
-  tellThem: () => void;
-  /** Local mode only. With a backend, the second phone writes its own row. */
-  themArriveLocally: () => void;
-};
-
-export function usePresence(capsuleId: string, session: Session | null): Presence {
-  const [youHere, setYouHere] = useState(false);
+export function usePresence(atSpot: boolean) {
   const [themHere, setThemHere] = useState(false);
   const [told, setTold] = useState(false);
 
-  const live = Boolean(supabase && session);
-  const myId = session?.user?.id ?? null;
-  const lastWritten = useRef<boolean | null>(null);
-
-  // Read the current rows, then follow them. The filter keeps us to one
-  // capsule, so a phone is not woken by traffic on capsules it is not at.
   useEffect(() => {
-    if (!live || !supabase || !myId) return;
-    let cancelled = false;
-
-    const apply = (rows: { user_id: string; at_spot: boolean }[]) => {
-      if (cancelled) return;
-      setYouHere(rows.some((r) => r.user_id === myId && r.at_spot));
-      setThemHere(rows.some((r) => r.user_id !== myId && r.at_spot));
-    };
-
-    supabase
-      .from('presence')
-      .select('user_id, at_spot')
-      .eq('capsule_id', capsuleId)
-      .then(({ data }) => apply(data ?? []));
-
-    const channel = supabase
-      .channel(`presence:${capsuleId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'presence', filter: `capsule_id=eq.${capsuleId}` },
-        () => {
-          // Re-read rather than patching from the payload: the row we get is
-          // one row, and what the screen needs is the state of all of them.
-          supabase!
-            .from('presence')
-            .select('user_id, at_spot')
-            .eq('capsule_id', capsuleId)
-            .then(({ data }) => apply(data ?? []));
-        },
-      )
-      .subscribe();
-
-    return () => {
-      cancelled = true;
-      supabase!.removeChannel(channel);
-    };
-  }, [live, myId, capsuleId]);
-
-  /** Called by the gate, so arriving is not a tap. */
-  const setAtSpot = useCallback(
-    (atSpot: boolean) => {
-      if (!live || !supabase || !myId) {
-        setYouHere(atSpot);
-        if (!atSpot) { setThemHere(false); setTold(false); }
-        return;
-      }
-      if (lastWritten.current === atSpot) return;   // do not rewrite the same row
-      lastWritten.current = atSpot;
-      supabase
-        .from('presence')
-        .upsert(
-          { capsule_id: capsuleId, user_id: myId, at_spot: atSpot, updated_at: new Date().toISOString() },
-          { onConflict: 'capsule_id,user_id' },
-        )
-        .then(({ error }) => {
-          if (error) {
-            lastWritten.current = null;
-            console.warn('presence write failed:', error.message);
-          }
-        });
-    },
-    [live, myId, capsuleId],
-  );
+    if (!atSpot) {
+      setThemHere(false);
+      setTold(false);
+    }
+  }, [atSpot]);
 
   return {
-    youHere,
     themHere,
     told,
-    backend: live ? 'supabase' : 'local',
-    setAtSpot,
-    tellThem: useCallback(() => setTold(true), []),
-    themArriveLocally: useCallback(() => { if (!live) setThemHere(true); }, [live]),
+    tellThem: () => setTold(true),
+    arrive: () => setThemHere(true),
   };
 }
+
+export type Presence = ReturnType<typeof usePresence>;
