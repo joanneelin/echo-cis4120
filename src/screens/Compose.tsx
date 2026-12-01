@@ -3,7 +3,6 @@ import {
   View, Pressable, TextInput, Modal, useWindowDimensions,
   KeyboardAvoidingView, Platform,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useSharedValue, useAnimatedStyle, runOnJS, withTiming } from 'react-native-reanimated';
 import { Type } from '../components/Type';
@@ -39,8 +38,6 @@ export function Compose({
   const [draft, setDraft] = useState('');
   const nextId = useRef(0);
 
-  const [busy, setBusy] = useState(false);
-  const [pickError, setPickError] = useState<string | null>(null);
 
   const place = (kind: ItemKind, x: number, y: number, uri?: string) => {
     const item: Item = {
@@ -62,35 +59,7 @@ export function Compose({
     const y = (pageY - canvasTop - size.h / 2) / canvasH;
     if (x < -0.15 || x > 1 || y < -0.1 || y > 1) return;   // dropped outside
 
-    // A photo needs a photo. Dropping the chip asks for one, and it lands
-    // where the chip was put down. The picker rather than a camera view:
-    // a camera inside a modal does not reliably start in a browser, and the
-    // picker offers the camera on a phone anyway.
-    if (kind === 'photo' && !photoUri) {
-      void pickPhoto(Math.min(0.96, Math.max(0, x)), Math.min(0.94, Math.max(0, y)));
-      return;
-    }
-    place(kind, x, y, kind === 'photo' ? photoUri ?? undefined : undefined);
-  };
-
-  /** Asking for a photo.
-   *
-   *  Not async, and nothing is awaited before the picker is launched. On the
-   *  web the picker opens the file dialog by dispatching a click at a hidden
-   *  input, and a browser only honours that while the user's press is still
-   *  the thing being handled. An await ends that window, so the dialog is
-   *  refused and nothing happens, with no error anywhere. */
-  const pickPhoto = (x: number, y: number) => {
-    if (busy) return;
-    setPickError(null);
-    setBusy(true);
-
-    ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 })
-      .then((res) => {
-        if (!res.canceled && res.assets[0]?.uri) place('photo', x, y, res.assets[0].uri);
-      })
-      .catch((e: unknown) => setPickError((e as Error).message ?? 'Could not open your photos'))
-      .finally(() => setBusy(false));
+    place(kind, x, y);
   };
 
   const moveItem = (id: string, x: number, y: number) => {
@@ -152,29 +121,14 @@ export function Compose({
           <TrayChip
             key={t.kind}
             kind={t.kind}
-            label={t.kind === 'photo' && !photoUri && busy ? 'opening' : t.label}
-            // A photo has to be asked for from a real press. Dragging hands
-            // off through the gesture thread, and by the time that lands the
-            // browser no longer counts it as something the user did, so it
-            // refuses to open the file dialog and nothing happens at all.
-            tapOnly={t.kind === 'photo' && !photoUri}
+            label={t.label}
             onDrop={addItem}
-            onTap={() => {
-              if (t.kind === 'photo' && !photoUri) pickPhoto(0.5, 0.42);
-              else place(t.kind, 0.42, 0.42, t.kind === 'photo' ? photoUri ?? undefined : undefined);
-            }}
-            // On the web the chip carries a real file input, so the dialog is
-            // opened by the browser's own click on it rather than by anything
-            // this code dispatches.
-            onFile={(uri) => place('photo', 0.5, 0.42, uri)}
+            onTap={() => place(t.kind, 0.42, 0.42)}
           />
         ))}
       </View>
 
       <View style={{ marginHorizontal: GUT, marginTop: 16, marginBottom: 20 }}>
-        {pickError && (
-          <Type role="meta" color="wax" style={{ textAlign: 'center', marginBottom: 8 }}>{pickError}</Type>
-        )}
         <Pressable
           onPress={() => onDone(items)}
           disabled={items.length === 0}
@@ -228,42 +182,18 @@ export function Compose({
 /** A chip you drag out of the tray. A copy follows your finger, and where you
  *  let go is where the item lands. */
 function TrayChip({
-  kind, label, onDrop, onTap, onFile, disabled, tapOnly,
+  kind, label, onDrop, onTap, disabled,
 }: {
   kind: ItemKind; label: string; disabled?: boolean;
-  /** Cannot be dragged, only pressed. See the note at the call site. */
-  tapOnly?: boolean;
   onDrop: (k: ItemKind, x: number, y: number) => void;
   onTap: () => void;
-  onFile?: (uri: string) => void;
 }) {
-  // A real <input type="file"> laid over the chip, on the web only.
-  //
-  // Every indirection between the user's click and the dialog is a way for
-  // the browser to refuse it, and asking a library to dispatch a synthetic
-  // click is the biggest one. Here the click the user makes lands on the
-  // input itself, which is what a file dialog is allowed to open from.
-  const webFileInput = Platform.OS === 'web' && tapOnly && onFile
-    ? React.createElement('input', {
-        type: 'file',
-        accept: 'image/*',
-        onChange: (e: { target: { files?: FileList | null; value: string } }) => {
-          const file = e.target.files?.[0];
-          if (file) onFile(URL.createObjectURL(file));
-          e.target.value = '';
-        },
-        style: {
-          position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-          opacity: 0, cursor: 'pointer',
-        },
-      })
-    : null;
   const dx = useSharedValue(0);
   const dy = useSharedValue(0);
   const dragging = useSharedValue(0);
 
   const pan = Gesture.Pan()
-    .enabled(!disabled && !tapOnly)
+    .enabled(!disabled)
     .onStart(() => { dragging.value = 1; })
     .onUpdate((e) => { dx.value = e.translationX; dy.value = e.translationY; })
     .onEnd((e) => {
@@ -301,14 +231,10 @@ function TrayChip({
           color={disabled ? 'line' : 'glassEdge'}
         />
         <Type role="meta" color="inkMuted" style={{ marginTop: 4 }}>{label}</Type>
-        {webFileInput}
       </AnimatedPressable>
   );
 
-  // No gesture wrapper at all when the chip is press-only: on the web a
-  // GestureDetector sits on the pointer events, and the press is the thing
-  // the file dialog depends on.
-  return tapOnly ? chip : <GestureDetector gesture={pan}>{chip}</GestureDetector>;
+  return <GestureDetector gesture={pan}>{chip}</GestureDetector>;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);

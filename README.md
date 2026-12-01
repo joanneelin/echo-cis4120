@@ -106,8 +106,15 @@ for exactly that.
 
 ## The canvas
 
-`Compose.tsx` is the layer editor. Four kinds of thing can go on a canvas, and
-each is dragged out of the tray and dropped where you want it. Anything placed
+`Compose.tsx` is the layer editor. Text, a doodle and a sticker can go on a
+canvas, each dragged out of the tray and dropped where you want it, or tapped
+to land in the middle.
+
+There is no photo chip. Opening a file dialog from the end of a drag does not
+work in a browser: the dialog has to be opened while the click is still the
+thing being handled, and a gesture hands off to another thread first. The
+retake photo is attached to the layer anyway, so nothing is lost by it being
+absent. Anything placed
 can be dragged again, long pressed to remove, or tapped to edit if it is text.
 
 Positions are stored as **fractions of the canvas**, not pixels, so a layer

@@ -19,8 +19,14 @@ export type Item = {
   uri?: string;
 };
 
+/** What can be put on a canvas by hand.
+ *
+ *  'photo' is deliberately absent. Opening a file dialog from a drag never
+ *  worked in a browser, and the retake photo is attached to the layer anyway,
+ *  so the chip was offering a second route to something the flow already
+ *  does. The kind itself stays, so layers saved with a photo on them still
+ *  draw correctly. */
 export const TRAY: { kind: ItemKind; label: string }[] = [
-  { kind: 'photo', label: 'photo' },
   { kind: 'text', label: 'text' },
   { kind: 'doodle', label: 'doodle' },
   { kind: 'sticker', label: 'sticker' },

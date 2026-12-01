@@ -88,6 +88,16 @@ export function Unlocked({
               {/* Laid out the way it was composed, so what you arranged is what
                   comes back. Falls back to a plain reading if a layer predates
                   positions. */}
+              {/* The photo from the retake sits above whatever was arranged
+                  on the canvas. It used to be drawn only when there was
+                  nothing else on the layer, so adding anything hid it. */}
+              {l.photoUrl && l.items.length > 0 && (
+                <Image
+                  source={{ uri: l.photoUrl }}
+                  style={{ width: '100%', height: 190, backgroundColor: T.sand }}
+                  resizeMode="cover"
+                />
+              )}
               {l.items.length > 0 ? (
                 <View
                   onLayout={(e) => setCardW((w) => ({ ...w, [l.id]: e.nativeEvent.layout.width }))}
