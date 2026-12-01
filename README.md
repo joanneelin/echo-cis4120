@@ -20,11 +20,17 @@ Open **Expo Go** on a phone and scan the QR code. No Xcode, no Android Studio
 and no native build: every library here ships inside Expo Go.
 
 ```bash
-npm test            # the proximity gate, pure functions, no phone needed
-npm run test:db     # the sealed-cards policy, against the real project
-npm run test:create # sealing a capsule, photo upload, layers persisting
+npm run test:render # every screen actually renders, 12 checks
+npm test            # the proximity gate, pure functions, 8 checks
+npm run test:db     # the sealed-cards policy, against the real project, 9
+npm run test:create # sealing, photo upload, layers persisting, 12
 npm run typecheck
 ```
+
+**What the render tests do and do not cover.** They execute every screen and
+fail if one throws, which typechecking and bundling do not catch. They say
+nothing about how anything looks, and gesture handler is stubbed out, so the
+pinch and the drags are not exercised. Layout and gestures need a device.
 
 The two database tests run against the real project and reset it when they
 finish, so they are safe to run at any time. Run them whenever a policy

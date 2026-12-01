@@ -1,0 +1,101 @@
+/** Render smoke tests. These actually execute every screen, which typechecking
+ *  and bundling do not: a component that throws on render, a bad lookup, or a
+ *  hook used wrongly only shows up here or on a phone.
+ *
+ *  They do not check how anything looks. That still needs a device. */
+import React from 'react';
+import renderer, { act } from 'react-test-renderer';
+
+import { HelloStyles } from '../src/screens/HelloStyles';
+import { Home } from '../src/screens/Home';
+import { Approach } from '../src/screens/Approach';
+import { Unlocked } from '../src/screens/Unlocked';
+import { Compose } from '../src/screens/Compose';
+import { SealCanvas } from '../src/screens/SealCanvas';
+import { CreateCapsule } from '../src/screens/CreateCapsule';
+import { SealProof } from '../src/screens/SealProof';
+import { PositionProvider } from '../src/location/PositionProvider';
+import { CAPSULES, DEMO_CAPSULE } from '../src/data/capsules';
+import type { Item } from '../src/components/CanvasItem';
+import type { Presence } from '../src/presence/usePresence';
+
+const noop = () => {};
+const asyncNoop = async () => true;
+
+function presence(over: Partial<Presence> = {}): Presence {
+  return {
+    youHere: false, themHere: true, everyoneHere: false,
+    backend: 'local', pending: false, setAtSpot: noop, ...over,
+  };
+}
+
+function withPosition(node: React.ReactNode, distanceM = 1200) {
+  return (
+    <PositionProvider capsule={DEMO_CAPSULE.coord} initialMode="manual" initialDistanceM={distanceM}>
+      {node}
+    </PositionProvider>
+  );
+}
+
+const draw = (node: React.ReactNode) => {
+  let tree: renderer.ReactTestRenderer;
+  act(() => { tree = renderer.create(<>{node}</>); });
+  expect(tree!.toJSON()).toBeTruthy();
+  act(() => tree!.unmount());
+};
+
+const ITEMS: Item[] = [
+  { id: 'i0', kind: 'photo', x: 0.1, y: 0.05 },
+  { id: 'i1', kind: 'text', x: 0.1, y: 0.5, text: 'came back' },
+  { id: 'i2', kind: 'doodle', x: 0.5, y: 0.3 },
+  { id: 'i3', kind: 'sticker', x: 0.8, y: 0.1 },
+];
+
+describe('every screen renders', () => {
+  it('the style guide, with all ten colours and nine roles', () => draw(<HelloStyles />));
+
+  it('home', () => draw(withPosition(<Home capsules={CAPSULES} onOpen={noop} onCreate={noop} />)));
+
+  it('home with an empty capsule list', () =>
+    draw(withPosition(<Home capsules={[]} onOpen={noop} onCreate={noop} />)));
+
+  it('approach, far away', () =>
+    draw(withPosition(<Approach capsule={DEMO_CAPSULE} presence={presence()} onBack={noop} onRetake={noop} />, 5000)));
+
+  it('approach, at the spot with both present', () =>
+    draw(withPosition(
+      <Approach
+        capsule={DEMO_CAPSULE}
+        presence={presence({ youHere: true, everyoneHere: true })}
+        onBack={noop} onRetake={noop}
+      />, 8)));
+
+  it('unlocked, with nothing added yet', () =>
+    draw(<Unlocked cards={[]} layers={[]} loading={false} onRefresh={noop} onAddLayer={noop} />));
+
+  it('unlocked, with a card and a positioned layer', () =>
+    draw(
+      <Unlocked
+        cards={[{ id: 'c1', authorId: 'u1', body: 'a sealed line', mine: false }]}
+        layers={[{
+          id: 'l1', note: 'came back', items: ITEMS, photoPath: null,
+          photoUrl: null, createdAt: new Date().toISOString(), mine: true,
+        }]}
+        loading={false} onRefresh={noop} onAddLayer={noop}
+      />,
+    ));
+
+  it('compose, the empty canvas and the tray', () =>
+    draw(<Compose photoUri={null} onDone={noop} onBack={noop} />));
+
+  it('seal, with items on the canvas', () =>
+    draw(<SealCanvas items={ITEMS} retakeUri={null} addLayer={asyncNoop} onDone={noop} />));
+
+  it('seal, with an empty canvas', () =>
+    draw(<SealCanvas items={[]} retakeUri={null} addLayer={asyncNoop} onDone={noop} />));
+
+  it('create a capsule', () =>
+    draw(withPosition(<CreateCapsule onCancel={noop} onCreated={asyncNoop} />)));
+
+  it('the proof panel, signed out', () => draw(<SealProof session={null} />));
+});

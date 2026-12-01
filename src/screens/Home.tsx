@@ -4,6 +4,7 @@ import { Type, s } from '../components/Type';
 import { T, GUT, TOP } from '../theme';
 import { MapCanvas, MapPin } from '../components/MapCanvas';
 import { Dog, Icon } from '../components/Icon';
+import { Bottle } from '../components/Bottle';
 import { YOU, Capsule } from '../data/capsules';
 import { usePosition } from '../location/PositionProvider';
 import { formatDistance } from '../location/gate';
@@ -24,7 +25,29 @@ export function Home({
   const rest = capsules.slice(1);
   const inReach = stage !== 'sealed';
 
-  if (!nearest) return null;
+  // Nothing sealed yet. Reachable on a fresh account, and the only screen
+  // with no content of its own, so it has to say something rather than
+  // render an empty page.
+  if (!nearest) {
+    return (
+      <View style={[s.screen, { alignItems: 'center', justifyContent: 'center', padding: GUT * 2 }]}>
+        <Bottle width={92} fog={1} cork="in" />
+        <Type role="display" style={{ marginTop: 24, textAlign: 'center' }}>
+          Nothing sealed yet
+        </Type>
+        <Type role="body" color="inkMuted" style={{ marginTop: 8, textAlign: 'center' }}>
+          A capsule is pinned to a place, and opens when you are standing there
+          again. Seal one somewhere worth coming back to.
+        </Type>
+        <Pressable
+          onPress={onCreate}
+          style={{ marginTop: 26, paddingVertical: 15, paddingHorizontal: 30, backgroundColor: T.wax }}
+        >
+          <Type role="label" color="surface">Seal something new</Type>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={{ paddingBottom: 30 }}>
