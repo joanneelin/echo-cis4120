@@ -122,73 +122,70 @@ const id = `test_${Date.now().toString(36)}`;
 
 // ------------------------------------------- taking a slot by being there
 {
-  // A capsule sealed by one account with a slot left open.
-  const openId = `test_open_${Date.now().toString(36)}`;
-  await c.from('capsules').insert({
-    id: openId, place: 'Open Spot', lat: 41.5, lng: -124.5,
-    backstop: '2027-12-01', created_by: uid, open_slot: true,
-  });
-  await c.from('capsule_members').insert({ capsule_id: openId, user_id: uid });
-  await c.from('sealed_cards').insert({ capsule_id: openId, author_id: uid, body: 'mine' });
-
   const mia = createClient(env.EXPO_PUBLIC_SUPABASE_URL, env.EXPO_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
-  const { data: miaAuth2 } = await mia.auth.signInWithPassword({
+  const { data: miaAuth } = await mia.auth.signInWithPassword({
     email: 'mia@echo.test', password: env.EXPO_PUBLIC_DEMO_PASSWORD,
   });
-  const miaId = miaAuth2.user!.id;
+  const miaId = miaAuth.user!.id;
 
-  // A slot left open for nobody is open to nobody. Standing somewhere proves
-  // you were there and nothing else, so without a name a stranger could seal
-  // a card in, read the other one when it opened, and keep the capsule shut
-  // by never coming back.
-  const unnamed = await mia.rpc('capsules_open_near', { p_lat: 41.5, p_lng: -124.5, p_radius_m: 200 });
-  assert.ok(!unnamed.error, `open lookup: ${unnamed.error?.message}. Has migration-009 been run?`);
-  assert.strictEqual((unnamed.data ?? []).filter((r: { id: string }) => r.id === openId).length, 0,
-    'a slot left for nobody must not surface for anyone');
-  ok('a slot left for nobody is open to nobody');
+  const HERE = { lat: 41.5, lng: -124.5 };
+  const mk = async (suffix: string, slotFor: string | null) => {
+    const cid = `test_${suffix}_${Date.now().toString(36)}`;
+    await c.from('capsules').insert({
+      id: cid, place: 'Open Spot', lat: HERE.lat, lng: HERE.lng,
+      backstop: '2027-12-01', created_by: uid, open_slot: true, slot_for: slotFor,
+    });
+    await c.from('capsule_members').insert({ capsule_id: cid, user_id: uid });
+    await c.from('sealed_cards').insert({ capsule_id: cid, author_id: uid, body: 'mine' });
+    return cid;
+  };
 
-  const sneak = await mia.rpc('join_capsule', { cid: openId, body: 'uninvited' });
-  assert.strictEqual(sneak.data, false, 'an unnamed slot must not be joinable');
-  ok('and cannot be taken even by asking for it directly');
-
-  // Left for her specifically from here on.
-  await c.from('capsules').update({ slot_for: miaId }).eq('id', openId);
-
-  // Not a member, so it is invisible through the ordinary read.
-  const unseen = await mia.from('capsules').select('id').eq('id', openId);
+  // Nothing admits a capsule you are not on exists.
+  const named = await mk('named', miaId);
+  const unseen = await mia.from('capsules').select('id').eq('id', named);
   assert.strictEqual(unseen.data?.length ?? 0, 0, 'a non-member must not read the capsule directly');
   ok('a capsule you are not on is not readable');
 
-  // Standing somewhere else, it does not show up.
+  // Left for nobody. Standing somewhere proves you were there and nothing
+  // else, so without a name a stranger could seal a card in, read the other
+  // one when it opened, and keep it shut by never coming back.
+  const unnamed = await mk('unnamed', null);
+  const openForAnyone = await mia.rpc('capsules_open_near', { p_lat: HERE.lat, p_lng: HERE.lng, p_radius_m: 200 });
+  assert.ok(!openForAnyone.error, `open lookup: ${openForAnyone.error?.message}. Has migration-009 been run?`);
+  const ids = (openForAnyone.data ?? []).map((r: { id: string }) => r.id);
+  assert.ok(!ids.includes(unnamed), 'a slot left for nobody must not surface for anyone');
+  ok('a slot left for nobody is open to nobody');
+
+  const sneak = await mia.rpc('join_capsule', { cid: unnamed, body: 'uninvited' });
+  assert.strictEqual(sneak.data, false, 'an unnamed slot must not be joinable');
+  ok('and cannot be taken even by asking for it directly');
+
+  // Left for her, but she is somewhere else.
   const far = await mia.rpc('capsules_open_near', { p_lat: 40.0, p_lng: -120.0, p_radius_m: 200 });
-  assert.ok(!far.error, `open lookup: ${far.error?.message}. Has migration-008 been run?`);
-  assert.strictEqual((far.data ?? []).filter((r: { id: string }) => r.id === openId).length, 0);
-  ok('an open capsule does not surface from somewhere else');
+  assert.ok(!(far.data ?? []).some((r: { id: string }) => r.id === named), 'must not surface from elsewhere');
+  ok('a slot left for you does not surface from somewhere else');
 
-  // Standing on it, it does.
-  const near = await mia.rpc('capsules_open_near', { p_lat: 41.5, p_lng: -124.5, p_radius_m: 200 });
-  assert.ok((near.data ?? []).some((r: { id: string }) => r.id === openId), 'should surface at the spot');
-  ok('standing at the place surfaces the capsule with the open slot');
+  // Left for her, and she is standing on it.
+  assert.ok(ids.includes(named), 'a slot left for you should surface at the place');
+  ok('standing at the place surfaces the slot left for you');
 
-  // Taking it.
-  const joined = await mia.rpc('join_capsule', { cid: openId, body: 'hers' });
+  const joined = await mia.rpc('join_capsule', { cid: named, body: 'hers' });
   assert.strictEqual(joined.data, true, `join failed: ${joined.error?.message}`);
-  ok('the slot can be taken by being there');
+  ok('the slot can be taken by the person it was left for, being there');
 
-  const again = await mia.rpc('join_capsule', { cid: openId, body: 'twice' });
+  const again = await mia.rpc('join_capsule', { cid: named, body: 'twice' });
   assert.strictEqual(again.data, false, 'a slot must only be taken once');
   ok('and only once: the second attempt is refused');
 
-  const members = await mia.from('capsule_members').select('user_id').eq('capsule_id', openId);
+  const members = await mia.from('capsule_members').select('user_id').eq('capsule_id', named);
   assert.strictEqual(members.data?.length, 2, 'both people should be on it now');
   ok('both people are on the capsule');
 
-  // And it now needs both of them, so one person alone no longer opens it.
-  const openNow = await mia.rpc('capsule_is_open', { cid: openId });
+  const openNow = await mia.rpc('capsule_is_open', { cid: named });
   assert.strictEqual(openNow.data, false, 'with two members, one being there is not enough');
   ok('with two on it, one person at the spot no longer opens it');
 
-  await c.from('capsules').delete().eq('id', openId);
+  await c.from('capsules').delete().in('id', [named, unnamed]);
 }
 
 // Clean up, so running this repeatedly does not litter the project.
