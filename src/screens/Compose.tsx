@@ -73,26 +73,24 @@ export function Compose({
     place(kind, x, y, kind === 'photo' ? photoUri ?? undefined : undefined);
   };
 
-  const pickPhoto = async (x: number, y: number) => {
+  /** Asking for a photo.
+   *
+   *  Not async, and nothing is awaited before the picker is launched. On the
+   *  web the picker opens the file dialog by dispatching a click at a hidden
+   *  input, and a browser only honours that while the user's press is still
+   *  the thing being handled. An await ends that window, so the dialog is
+   *  refused and nothing happens, with no error anywhere. */
+  const pickPhoto = (x: number, y: number) => {
     if (busy) return;
-    setBusy(true);
     setPickError(null);
-    try {
-      // Asked for, but not treated as a gate. In a browser there is nothing
-      // to grant, and a permission call that answers oddly there would
-      // silently stop the picker from ever opening.
-      try { await ImagePicker.requestMediaLibraryPermissionsAsync(); } catch {}
+    setBusy(true);
 
-      const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        quality: 0.7,
-      });
-      if (!res.canceled && res.assets[0]?.uri) place('photo', x, y, res.assets[0].uri);
-    } catch (e) {
-      setPickError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 })
+      .then((res) => {
+        if (!res.canceled && res.assets[0]?.uri) place('photo', x, y, res.assets[0].uri);
+      })
+      .catch((e: unknown) => setPickError((e as Error).message ?? 'Could not open your photos'))
+      .finally(() => setBusy(false));
   };
 
   const moveItem = (id: string, x: number, y: number) => {
@@ -258,8 +256,7 @@ function TrayChip({
     zIndex: dragging.value ? 50 : 1,
   }));
 
-  return (
-    <GestureDetector gesture={pan}>
+  const chip = (
       <AnimatedPressable
         onPress={onTap}
         disabled={disabled}
@@ -279,8 +276,12 @@ function TrayChip({
         />
         <Type role="meta" color="inkMuted" style={{ marginTop: 4 }}>{label}</Type>
       </AnimatedPressable>
-    </GestureDetector>
   );
+
+  // No gesture wrapper at all when the chip is press-only: on the web a
+  // GestureDetector sits on the pointer events, and the press is the thing
+  // the file dialog depends on.
+  return tapOnly ? chip : <GestureDetector gesture={pan}>{chip}</GestureDetector>;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
