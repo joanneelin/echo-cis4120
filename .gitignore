@@ -40,9 +40,6 @@ yarn-error.*
 /ios
 /android
 
-# local secrets
-.env
-
 # photos of people stay local until the consent check is done
 assets/capsule/
 
