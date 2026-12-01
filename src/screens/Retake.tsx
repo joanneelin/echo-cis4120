@@ -69,10 +69,12 @@ export function Retake({
 
   return (
     <View style={{ flex: 1, backgroundColor: T.ink }}>
-      <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" />
-
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: frameW, height: frameH }}>
+        {/* The camera lives inside the frame rather than behind it. It used
+            to fill the screen while the brackets sat over the middle, so what
+            you lined up was not what the camera was pointed at. */}
+        <View style={{ width: frameW, height: frameH, overflow: 'hidden', backgroundColor: '#000' }}>
+          <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" />
           {originalUrl ? (
             <Image
               source={{ uri: originalUrl }}
@@ -91,7 +93,7 @@ export function Retake({
           <CornerMarks />
         </View>
 
-        <Type role="label" color="surface" style={{ marginTop: 18 }}>{COPY.retake}</Type>
+        <Type role="label" color="surface" style={{ marginTop: 20 }}>{COPY.retake}</Type>
         <Type role="meta" color="glassFog" style={{ marginTop: 4 }}>
           {originalUrl || ORIGINAL_PHOTO
             ? 'The old photo is the faint one'

@@ -110,7 +110,7 @@ export function Compose({
         </View>
         <Type role="meta" color="inkMuted" style={{ marginTop: 4 }}>
           {items.length === 0
-            ? 'Drag anything from the tray onto the paper'
+            ? 'Drag from the tray onto the paper, or tap to drop it in the middle'
             : 'Drag to move. Long press to remove. Tap text to write'}
         </Type>
       </View>
@@ -154,8 +154,17 @@ export function Compose({
           <TrayChip
             key={t.kind}
             kind={t.kind}
-            label={t.kind === 'photo' && !photoUri ? (busy ? 'opening' : 'photo') : t.label}
+            label={t.kind === 'photo' && !photoUri && busy ? 'opening' : t.label}
+            // A photo has to be asked for from a real press. Dragging hands
+            // off through the gesture thread, and by the time that lands the
+            // browser no longer counts it as something the user did, so it
+            // refuses to open the file dialog and nothing happens at all.
+            tapOnly={t.kind === 'photo' && !photoUri}
             onDrop={addItem}
+            onTap={() => {
+              if (t.kind === 'photo' && !photoUri) void pickPhoto(0.5, 0.42);
+              else place(t.kind, 0.42, 0.42, t.kind === 'photo' ? photoUri ?? undefined : undefined);
+            }}
           />
         ))}
       </View>
@@ -217,17 +226,20 @@ export function Compose({
 /** A chip you drag out of the tray. A copy follows your finger, and where you
  *  let go is where the item lands. */
 function TrayChip({
-  kind, label, onDrop, disabled,
+  kind, label, onDrop, onTap, disabled, tapOnly,
 }: {
   kind: ItemKind; label: string; disabled?: boolean;
+  /** Cannot be dragged, only pressed. See the note at the call site. */
+  tapOnly?: boolean;
   onDrop: (k: ItemKind, x: number, y: number) => void;
+  onTap: () => void;
 }) {
   const dx = useSharedValue(0);
   const dy = useSharedValue(0);
   const dragging = useSharedValue(0);
 
   const pan = Gesture.Pan()
-    .enabled(!disabled)
+    .enabled(!disabled && !tapOnly)
     .onStart(() => { dragging.value = 1; })
     .onUpdate((e) => { dx.value = e.translationX; dy.value = e.translationY; })
     .onEnd((e) => {
@@ -248,7 +260,9 @@ function TrayChip({
 
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View
+      <AnimatedPressable
+        onPress={onTap}
+        disabled={disabled}
         style={[
           {
             marginRight: 10, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center',
@@ -264,10 +278,12 @@ function TrayChip({
           color={disabled ? 'line' : 'glassEdge'}
         />
         <Type role="meta" color="inkMuted" style={{ marginTop: 4 }}>{label}</Type>
-      </Animated.View>
+      </AnimatedPressable>
     </GestureDetector>
   );
 }
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /** An item already on the canvas. Drag to move, long press to take it off. */
 function Placed({
