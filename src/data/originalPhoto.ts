@@ -18,8 +18,12 @@
 export const ORIGINAL_PHOTO: number | null = null;
 
 /** The original's aspect ratio, width over height. The overlay must match it,
- *  or the shot is being aligned against a stretched reference. */
-export const ORIGINAL_ASPECT = 3 / 4;
+ *  or the shot is being aligned against a stretched reference.
+ *
+ *  4:3 landscape, which is what the seeded capsule's photo is. A capsule with
+ *  a differently shaped photo would want this read from the image rather than
+ *  fixed, but with one seeded photo that is scope nobody is asking for. */
+export const ORIGINAL_ASPECT = 4 / 3;
 
 /** How much of the original shows through over the live camera. */
 export const OVERLAY_OPACITY = 0.38;
