@@ -37,6 +37,16 @@ function withPosition(node: React.ReactNode, distanceM = 1200) {
   );
 }
 
+/** Every string rendered anywhere in a tree. JSON.stringify cannot be used:
+ *  a RefreshControl holds a reference back to its own fiber, so the tree is
+ *  circular. */
+function textOf(node: renderer.ReactTestRendererJSON | renderer.ReactTestRendererJSON[] | null): string {
+  if (node == null) return '';
+  if (Array.isArray(node)) return node.map(textOf).join(' ');
+  const kids = (node.children ?? []) as (string | renderer.ReactTestRendererJSON)[];
+  return kids.map((c) => (typeof c === 'string' ? c : textOf(c))).join(' ');
+}
+
 const draw = (node: React.ReactNode) => {
   let tree: renderer.ReactTestRenderer;
   act(() => { tree = renderer.create(<>{node}</>); });
@@ -79,12 +89,13 @@ describe('every screen renders', () => {
       />, 8)));
 
   it('unlocked, with nothing added yet', () =>
-    draw(<Unlocked cards={[]} layers={[]} loading={false} me="Joanne" them="Mia" onRefresh={noop} onAddLayer={noop} />));
+    draw(<Unlocked capsuleId="prairie" cards={[]} layers={[]} loading={false} me="Joanne" them="Mia" onRefresh={noop} onAddLayer={noop} />));
 
   it('unlocked, with a card and a positioned layer', () =>
     draw(
       <Unlocked
-        cards={[{ id: 'c1', authorId: 'u1', body: 'a sealed line', mine: false }]}
+        capsuleId="prairie"
+        cards={[{ id: 'c1', authorId: 'u1', body: 'a sealed line', mine: false, createdAt: new Date().toISOString() }]}
         layers={[{
           id: 'l1', note: 'came back', items: ITEMS, photoPath: null,
           photoUrl: null, createdAt: new Date().toISOString(), mine: true,
@@ -92,6 +103,30 @@ describe('every screen renders', () => {
         loading={false} me="Mia" them="Joanne" onRefresh={noop} onAddLayer={noop}
       />,
     ));
+
+  it('a capsule you sealed yourself shows only what you put in it', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <Unlocked
+          capsuleId="c_mine"
+          cards={[]}
+          layers={[]}
+          loading={false}
+          me="Mia"
+          them="Joanne"
+          onRefresh={noop}
+          onAddLayer={noop}
+        />,
+      );
+    });
+    const text = textOf(tree!.toJSON());
+    expect(text).not.toContain("couldn't fit in frame");
+    expect(text).not.toContain('172 days later');
+    // and the date it does show is today's, not a fixed one
+    expect(text).toContain(String(new Date().getFullYear()));
+    act(() => tree!.unmount());
+  });
 
   it('compose, the empty canvas and the tray', () =>
     draw(<Compose photoUri={null} onDone={noop} onBack={noop} />));
@@ -119,7 +154,7 @@ describe('every screen renders', () => {
         <Home capsules={CAPSULES} me="Mia" onOpen={noop} onCreate={noop} />,
       ) as React.ReactElement);
     });
-    const text = JSON.stringify(tree!.toJSON());
+    const text = textOf(tree!.toJSON());
     expect(text).toContain('Mia');
     expect(text).not.toContain('Joanne');
     act(() => tree!.unmount());

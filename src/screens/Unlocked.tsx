@@ -6,15 +6,29 @@ import { Bottle } from '../components/Bottle';
 import { Padlock, Heart, Doodle } from '../components/Icon';
 import { Avatar } from '../components/Avatar';
 import { T, GUT } from '../theme';
-import { CONTENTS } from '../data/capsules';
+import { CONTENTS, SEEDED_CONTENT_FOR } from '../data/capsules';
 import type { Card, Layer } from '../data/useCapsule';
 
 /** What was sealed inside, now that the retake has opened it. The private
  *  cards arrive face down and turn over on a tap. Layers added on previous
  *  visits are loaded from the database, so they are still here next time. */
+/** "Opened today, N days later", worked out rather than written down. It used
+ *  to be a fixed string, so a capsule sealed this morning claimed to have
+ *  been waiting since May. */
+function openedLine(sealedAt?: string): string {
+  const today = new Date();
+  const shown = today.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  if (!sealedAt) return `Opened ${shown}`;
+  const days = Math.max(0, Math.round((today.getTime() - new Date(sealedAt).getTime()) / 86400000));
+  if (days === 0) return `Opened ${shown}, the same day you sealed it`;
+  return `Opened ${shown}, ${days} ${days === 1 ? 'day' : 'days'} later`;
+}
+
 export function Unlocked({
-  cards, layers, loading, me, them, onRefresh, onAddLayer,
+  capsuleId, cards, layers, loading, me, them, onRefresh, onAddLayer,
 }: {
+  /** Which capsule this is, so it does not show another one's contents. */
+  capsuleId: string;
   cards: Card[];
   layers: Layer[];
   loading: boolean;
@@ -41,21 +55,28 @@ export function Unlocked({
         <Bottle width={44} fog={0} cork="out" />
         <View style={{ marginLeft: 12, flex: 1 }}>
           <Type role="label" color="glassEdge">Unlocked</Type>
-          <Type role="meta" color="inkMuted">{CONTENTS.openedOn}</Type>
+          <Type role="meta" color="inkMuted">
+            {openedLine(cards.map((c) => c.createdAt).sort()[0])}
+          </Type>
         </View>
         <Padlock width={20} shut={false} color="glassEdge" />
       </View>
 
-      <View style={{ marginTop: 20, backgroundColor: T.surface, borderWidth: 1, borderColor: T.line, padding: 18 }}>
-        <Type role="display">{CONTENTS.title}</Type>
-        {CONTENTS.hand.map((line, i) => (
-          <Type key={i} role="hand" style={{ marginTop: 12 }}>{line}</Type>
-        ))}
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
-          <Doodle width={100} height={50} color="glassEdge" />
-          <View style={{ marginLeft: 16 }}><Heart width={26} /></View>
+      {/* Only the capsule these were written for. They used to be drawn on
+          every capsule, so one you sealed yourself showed someone else's
+          memory in it. */}
+      {capsuleId === SEEDED_CONTENT_FOR && (
+        <View style={{ marginTop: 20, backgroundColor: T.surface, borderWidth: 1, borderColor: T.line, padding: 18 }}>
+          <Type role="display">{CONTENTS.title}</Type>
+          {CONTENTS.hand.map((line, i) => (
+            <Type key={i} role="hand" style={{ marginTop: 12 }}>{line}</Type>
+          ))}
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
+            <Doodle width={100} height={50} color="glassEdge" />
+            <View style={{ marginLeft: 16 }}><Heart width={26} /></View>
+          </View>
         </View>
-      </View>
+      )}
 
       {layers.length > 0 && (
         <>

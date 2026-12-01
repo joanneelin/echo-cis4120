@@ -3,7 +3,7 @@ import {
   View, Pressable, TextInput, Modal, useWindowDimensions,
   KeyboardAvoidingView, Platform, ActivityIndicator,
 } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useSharedValue, useAnimatedStyle, runOnJS, withTiming } from 'react-native-reanimated';
 import { Type } from '../components/Type';
@@ -28,19 +28,19 @@ export function Compose({
   const { width } = useWindowDimensions();
   const canvasW = width - GUT * 2;
   const canvasH = Math.round(canvasW * CANVAS_ASPECT);
-  const canvasTop = 112;
+
+  // Measured, because the canvas sits in normal flow now. It used to be
+  // placed at a fixed offset with the tray pinned to the bottom, which left a
+  // dead band between them on anything but one screen height.
+  const [canvasTop, setCanvasTop] = useState(112);
 
   const [items, setItems] = useState<Item[]>([]);
   const [editing, setEditing] = useState<Item | null>(null);
   const [draft, setDraft] = useState('');
   const nextId = useRef(0);
 
-  // Where a photo was dropped, held while the camera is open so the picture
-  // lands where it was put down rather than somewhere arbitrary.
-  const [shooting, setShooting] = useState<{ x: number; y: number } | null>(null);
-  const [permission, requestPermission] = useCameraPermissions();
-  const cam = useRef<CameraView>(null);
   const [busy, setBusy] = useState(false);
+  const [pickError, setPickError] = useState<string | null>(null);
 
   const place = (kind: ItemKind, x: number, y: number, uri?: string) => {
     const item: Item = {
@@ -62,15 +62,37 @@ export function Compose({
     const y = (pageY - canvasTop - size.h / 2) / canvasH;
     if (x < -0.15 || x > 1 || y < -0.1 || y > 1) return;   // dropped outside
 
-    // A photo needs a photo. Dropping the chip opens the camera and the
-    // picture lands where it was put down, so the tray item is a source in
-    // its own right rather than a reference to whatever an earlier screen
-    // happened to be holding.
+    // A photo needs a photo. Dropping the chip asks for one, and it lands
+    // where the chip was put down. The picker rather than a camera view:
+    // a camera inside a modal does not reliably start in a browser, and the
+    // picker offers the camera on a phone anyway.
     if (kind === 'photo' && !photoUri) {
-      setShooting({ x: Math.min(0.96, Math.max(0, x)), y: Math.min(0.94, Math.max(0, y)) });
+      void pickPhoto(Math.min(0.96, Math.max(0, x)), Math.min(0.94, Math.max(0, y)));
       return;
     }
     place(kind, x, y, kind === 'photo' ? photoUri ?? undefined : undefined);
+  };
+
+  const pickPhoto = async (x: number, y: number) => {
+    if (busy) return;
+    setBusy(true);
+    setPickError(null);
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setPickError('Echo needs access to your photos to put one on the canvas');
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.7,
+      });
+      if (!res.canceled && res.assets[0]?.uri) place('photo', x, y, res.assets[0].uri);
+    } catch (e) {
+      setPickError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const moveItem = (id: string, x: number, y: number) => {
@@ -81,7 +103,7 @@ export function Compose({
 
   return (
     <View style={{ flex: 1, backgroundColor: T.paper }}>
-      <View style={{ paddingHorizontal: GUT, paddingTop: 10 }}>
+      <View style={{ paddingHorizontal: GUT, paddingTop: 10, paddingBottom: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Pressable onPress={onBack} hitSlop={10}><Icon name="back" size={20} /></Pressable>
           <Type role="display" style={{ marginLeft: 12 }}>Add a layer</Type>
@@ -95,8 +117,9 @@ export function Compose({
 
       {/* the canvas */}
       <View
+        onLayout={(e) => setCanvasTop(e.nativeEvent.layout.y)}
         style={{
-          position: 'absolute', left: GUT, top: canvasTop, width: canvasW, height: canvasH,
+          marginHorizontal: GUT, width: canvasW, height: canvasH,
           backgroundColor: T.surface, borderWidth: 1, borderColor: T.line,
         }}
       >
@@ -123,21 +146,24 @@ export function Compose({
       {/* the tray */}
       <View
         style={{
-          position: 'absolute', left: 0, right: 0, bottom: 96,
           flexDirection: 'row', paddingHorizontal: GUT, alignItems: 'flex-end',
+          marginTop: 18,
         }}
       >
         {TRAY.map((t) => (
           <TrayChip
             key={t.kind}
             kind={t.kind}
-            label={t.kind === 'photo' && !photoUri ? 'take one' : t.label}
+            label={t.kind === 'photo' && !photoUri ? (busy ? 'opening' : 'photo') : t.label}
             onDrop={addItem}
           />
         ))}
       </View>
 
-      <View style={{ position: 'absolute', left: GUT, right: GUT, bottom: 26 }}>
+      <View style={{ marginHorizontal: GUT, marginTop: 16, marginBottom: 20 }}>
+        {pickError && (
+          <Type role="meta" color="wax" style={{ textAlign: 'center', marginBottom: 8 }}>{pickError}</Type>
+        )}
         <Pressable
           onPress={() => onDone(items)}
           disabled={items.length === 0}
@@ -149,60 +175,6 @@ export function Compose({
           {items.length === 0 ? 'Put something on the paper first' : 'You pinch it into the bottle next'}
         </Type>
       </View>
-
-      {/* taking the photo a dropped photo item needs */}
-      <Modal visible={!!shooting} animationType="slide" onRequestClose={() => setShooting(null)}>
-        <View style={{ flex: 1, backgroundColor: T.ink }}>
-          {permission?.granted ? (
-            <>
-              <CameraView ref={cam} style={{ flex: 1 }} facing="back" />
-              <View style={{ position: 'absolute', left: 0, right: 0, top: 50, alignItems: 'center' }}>
-                <Type role="label" color="surface">Take the photo for this layer</Type>
-              </View>
-              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 40, alignItems: 'center' }}>
-                <Pressable
-                  onPress={async () => {
-                    if (busy || !shooting) return;
-                    setBusy(true);
-                    try {
-                      const shot = await cam.current?.takePictureAsync({ quality: 0.7 });
-                      if (shot?.uri) place('photo', shooting.x, shooting.y, shot.uri);
-                    } finally {
-                      setBusy(false);
-                      setShooting(null);
-                    }
-                  }}
-                  style={{
-                    width: 76, height: 76, borderRadius: 38, backgroundColor: busy ? T.waxPress : T.wax,
-                    alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: T.surface,
-                  }}
-                >
-                  {busy ? <ActivityIndicator color={T.surface} /> : <Icon name="camera" size={28} color="surface" />}
-                </Pressable>
-                <Pressable onPress={() => setShooting(null)} style={{ marginTop: 14 }}>
-                  <Type role="meta" color="glassFog">Cancel</Type>
-                </Pressable>
-              </View>
-            </>
-          ) : (
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: GUT * 2 }}>
-              <Icon name="camera" size={32} color="surface" />
-              <Type role="body" color="surface" style={{ marginTop: 14, textAlign: 'center' }}>
-                Echo needs the camera to put a photo on the canvas
-              </Type>
-              <Pressable
-                onPress={requestPermission}
-                style={{ marginTop: 18, paddingVertical: 13, paddingHorizontal: 26, backgroundColor: T.wax }}
-              >
-                <Type role="label" color="surface">Allow the camera</Type>
-              </Pressable>
-              <Pressable onPress={() => setShooting(null)} style={{ marginTop: 14 }}>
-                <Type role="meta" color="glassFog">Cancel</Type>
-              </Pressable>
-            </View>
-          )}
-        </View>
-      </Modal>
 
       {/* writing into a text item */}
       <Modal visible={!!editing} transparent animationType="fade" onRequestClose={() => setEditing(null)}>

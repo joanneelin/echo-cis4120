@@ -126,6 +126,7 @@ function Shell() {
         )}
         {screen === 'unlocked' && (
           <Unlocked
+            capsuleId={open.id}
             cards={capsule.cards}
             layers={capsule.layers}
             loading={capsule.loading}

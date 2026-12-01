@@ -57,7 +57,10 @@ export const CAPSULES: Capsule[] = [
 /** The capsule the app opens by default. */
 export const DEMO_CAPSULE = CAPSULES[0];
 
-// What is sealed inside it, revealed only after the retake.
+/** The capsule these belong to. Anything else shows only what was put in it. */
+export const SEEDED_CONTENT_FOR = 'prairie';
+
+// What is sealed inside the seeded capsule, revealed only after the retake.
 export const CONTENTS = {
   title: "The ones we couldn't fit in frame",
   hand: [

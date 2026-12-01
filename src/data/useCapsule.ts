@@ -16,7 +16,7 @@ export type Layer = {
   mine: boolean;
 };
 
-export type Card = { id: string; authorId: string; body: string; mine: boolean };
+export type Card = { id: string; authorId: string; body: string; mine: boolean; createdAt: string };
 
 export type CapsuleState = {
   isOpen: boolean;
@@ -57,7 +57,10 @@ export function useCapsule(capsuleId: string, session: Session | null, atSpot: b
 
     // Both of these are gated by policy, so a sealed capsule simply returns
     // less. The app does not filter anything.
-    const cardRes = await supabase.from('sealed_cards').select('id, author_id, body').eq('capsule_id', capsuleId);
+    const cardRes = await supabase
+      .from('sealed_cards')
+      .select('id, author_id, body, created_at')
+      .eq('capsule_id', capsuleId);
     const layerRes = await supabase
       .from('layers')
       .select('id, note, items, photo_path, created_at, author_id')
@@ -67,7 +70,8 @@ export function useCapsule(capsuleId: string, session: Session | null, atSpot: b
     if (cardRes.error) setError(cardRes.error.message);
 
     setCards((cardRes.data ?? []).map((r) => ({
-      id: r.id, authorId: r.author_id, body: r.body, mine: r.author_id === myId,
+      id: r.id, authorId: r.author_id, body: r.body,
+      mine: r.author_id === myId, createdAt: r.created_at,
     })));
 
     // The bucket is private, so each photo needs a short-lived signed URL.
