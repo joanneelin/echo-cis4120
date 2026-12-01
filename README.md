@@ -124,6 +124,20 @@ because a rounding error there would reflow every saved layer on reload.
 
 Dropping an item outside the canvas discards it. That is how you cancel a drag.
 
+## Joining a capsule
+
+A capsule can be sealed with a slot left open. Someone else takes that slot by
+**standing where the capsule is**: `capsules_open_near` answers what is open
+within a radius of a coordinate, and nothing else will tell you a capsule you
+are not on exists. `join_capsule` then adds the membership, the presence row
+and their sealed card, and closes the slot, in one call so half of it cannot
+happen.
+
+The place is already the key to opening a capsule, so it is the key to joining
+one. The consequence worth knowing: the moment a second person joins, the
+capsule needs both of them at the spot to open, because the rule is every
+member.
+
 ## Backend setup
 
 See `SUPABASE_SETUP.md`. Two steps in there fail silently if missed:

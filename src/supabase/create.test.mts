@@ -120,6 +120,57 @@ const id = `test_${Date.now().toString(36)}`;
   await c.storage.from('layers').remove([path, origPath]);
 }
 
+// ------------------------------------------- taking a slot by being there
+{
+  // A capsule sealed by one account with a slot left open.
+  const openId = `test_open_${Date.now().toString(36)}`;
+  await c.from('capsules').insert({
+    id: openId, place: 'Open Spot', lat: 41.5, lng: -124.5,
+    backstop: '2027-12-01', created_by: uid, open_slot: true,
+  });
+  await c.from('capsule_members').insert({ capsule_id: openId, user_id: uid });
+  await c.from('sealed_cards').insert({ capsule_id: openId, author_id: uid, body: 'mine' });
+
+  const mia = createClient(env.EXPO_PUBLIC_SUPABASE_URL, env.EXPO_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+  await mia.auth.signInWithPassword({ email: 'mia@echo.test', password: env.EXPO_PUBLIC_DEMO_PASSWORD });
+
+  // Not a member, so it is invisible through the ordinary read.
+  const unseen = await mia.from('capsules').select('id').eq('id', openId);
+  assert.strictEqual(unseen.data?.length ?? 0, 0, 'a non-member must not read the capsule directly');
+  ok('a capsule you are not on is not readable');
+
+  // Standing somewhere else, it does not show up.
+  const far = await mia.rpc('capsules_open_near', { p_lat: 40.0, p_lng: -120.0, p_radius_m: 200 });
+  assert.ok(!far.error, `open lookup: ${far.error?.message}. Has migration-008 been run?`);
+  assert.strictEqual((far.data ?? []).filter((r: { id: string }) => r.id === openId).length, 0);
+  ok('an open capsule does not surface from somewhere else');
+
+  // Standing on it, it does.
+  const near = await mia.rpc('capsules_open_near', { p_lat: 41.5, p_lng: -124.5, p_radius_m: 200 });
+  assert.ok((near.data ?? []).some((r: { id: string }) => r.id === openId), 'should surface at the spot');
+  ok('standing at the place surfaces the capsule with the open slot');
+
+  // Taking it.
+  const joined = await mia.rpc('join_capsule', { cid: openId, body: 'hers' });
+  assert.strictEqual(joined.data, true, `join failed: ${joined.error?.message}`);
+  ok('the slot can be taken by being there');
+
+  const again = await mia.rpc('join_capsule', { cid: openId, body: 'twice' });
+  assert.strictEqual(again.data, false, 'a slot must only be taken once');
+  ok('and only once: the second attempt is refused');
+
+  const members = await mia.from('capsule_members').select('user_id').eq('capsule_id', openId);
+  assert.strictEqual(members.data?.length, 2, 'both people should be on it now');
+  ok('both people are on the capsule');
+
+  // And it now needs both of them, so one person alone no longer opens it.
+  const openNow = await mia.rpc('capsule_is_open', { cid: openId });
+  assert.strictEqual(openNow.data, false, 'with two members, one being there is not enough');
+  ok('with two on it, one person at the spot no longer opens it');
+
+  await c.from('capsules').delete().eq('id', openId);
+}
+
 // Clean up, so running this repeatedly does not litter the project.
 {
   const del = await c.from('capsules').delete().eq('id', id);

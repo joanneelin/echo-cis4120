@@ -11,6 +11,7 @@ import { Home } from '../src/screens/Home';
 import { Approach } from '../src/screens/Approach';
 import { Unlocked } from '../src/screens/Unlocked';
 import { Compose } from '../src/screens/Compose';
+import { TakeSlot } from '../src/screens/TakeSlot';
 import { SealCanvas } from '../src/screens/SealCanvas';
 import { CreateCapsule } from '../src/screens/CreateCapsule';
 import { SealProof } from '../src/screens/SealProof';
@@ -64,10 +65,10 @@ const ITEMS: Item[] = [
 describe('every screen renders', () => {
   it('the style guide, with all ten colours and nine roles', () => draw(<HelloStyles />));
 
-  it('home', () => draw(withPosition(<Home capsules={CAPSULES} me="Mia" onOpen={noop} onCreate={noop} />)));
+  it('home', () => draw(withPosition(<Home capsules={CAPSULES} me="Mia" openNearby={[]} onOpen={noop} onCreate={noop} onTakeSlot={noop} />)));
 
   it('home with an empty capsule list', () =>
-    draw(withPosition(<Home capsules={[]} me="Joanne" onOpen={noop} onCreate={noop} />)));
+    draw(withPosition(<Home capsules={[]} me="Joanne" openNearby={[]} onOpen={noop} onCreate={noop} onTakeSlot={noop} />)));
 
   it('approach, far away', () =>
     draw(withPosition(<Approach capsule={DEMO_CAPSULE} presence={presence()} me="Joanne" them="Mia" onBack={noop} onRetake={noop} />, 5000)));
@@ -161,13 +162,38 @@ describe('every screen renders', () => {
 
   it('the proof panel, signed out', () => draw(<SealProof session={null} />));
 
+  const OPEN = { id: 'c1', place: 'Silver Falls', lat: 0, lng: 0, distanceM: 6 };
+
+  it('taking an open slot on somebody else\'s capsule', () =>
+    draw(<TakeSlot capsule={OPEN} me="Mia" join={asyncNoop} onCancel={noop} onJoined={noop} />));
+
+  it('home surfaces a capsule sealed here with a slot open', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(withPosition(
+        <Home
+          capsules={CAPSULES}
+          me="Mia"
+          openNearby={[OPEN]}
+          onOpen={noop}
+          onCreate={noop}
+          onTakeSlot={noop}
+        />,
+      ) as React.ReactElement);
+    });
+    const text = textOf(tree!.toJSON());
+    expect(text).toContain('SEALED HERE, ONE SLOT OPEN');
+    expect(text).toContain('Silver Falls');
+    act(() => tree!.unmount());
+  });
+
   // Three screens in a row named a fixed person instead of whoever was signed
   // in. This asserts the name reaches the screen rather than being assumed.
   it('names whoever is signed in, not a fixed person', () => {
     let tree: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(withPosition(
-        <Home capsules={CAPSULES} me="Mia" onOpen={noop} onCreate={noop} />,
+        <Home capsules={CAPSULES} me="Mia" openNearby={[]} onOpen={noop} onCreate={noop} onTakeSlot={noop} />,
       ) as React.ReactElement);
     });
     const text = textOf(tree!.toJSON());

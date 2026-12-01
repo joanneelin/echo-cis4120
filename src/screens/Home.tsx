@@ -6,6 +6,7 @@ import { MapCanvas, MapPin } from '../components/MapCanvas';
 import { Icon } from '../components/Icon';
 import { Bottle } from '../components/Bottle';
 import { Capsule } from '../data/capsules';
+import type { OpenCapsule } from '../data/useNearbyOpen';
 import { Avatar } from '../components/Avatar';
 import { useByDistance } from '../location/useDistance';
 import { stageFor } from '../location/gate';
@@ -15,13 +16,16 @@ import { formatDistance } from '../location/gate';
  *  list rather than a row in it, so the one thing worth acting on does not
  *  carry the same weight as the sealed ones. */
 export function Home({
-  capsules, me, onOpen, onCreate,
+  capsules, me, openNearby, onOpen, onCreate, onTakeSlot,
 }: {
   capsules: Capsule[];
   /** Who is signed in. The account card used to name a fixed person. */
   me: string;
+  /** Capsules sealed here by someone else, with a slot still open. */
+  openNearby: OpenCapsule[];
   onOpen: (c: Capsule) => void;
   onCreate: () => void;
+  onTakeSlot: (c: OpenCapsule) => void;
 }) {
   const { width } = useWindowDimensions();
   // Sorted by actual distance, so the card above the list is the capsule that
@@ -81,6 +85,26 @@ export function Home({
           </View>
         </View>
       </View>
+
+      {/* Someone else's capsule, open to whoever else was here. It can only
+          appear when you are standing at it, which is the same rule it
+          opens by. */}
+      {openNearby.map((o) => (
+        <Pressable
+          key={o.id}
+          onPress={() => onTakeSlot(o)}
+          style={{
+            marginHorizontal: GUT, marginTop: 20, padding: 16,
+            backgroundColor: T.sand, borderWidth: 1.5, borderColor: T.glassEdge,
+          }}
+        >
+          <Type role="meta" color="glassEdge">SEALED HERE, ONE SLOT OPEN</Type>
+          <Type role="head" style={{ marginTop: 4 }}>{o.place}</Type>
+          <Type role="meta" color="inkMuted" style={{ marginTop: 2 }}>
+            {formatDistance(o.distanceM)} from you · tap to put your card in
+          </Type>
+        </Pressable>
+      ))}
 
       <Type role="meta" color="inkMuted" style={{ marginHorizontal: GUT, marginTop: 20, marginBottom: 8 }}>
         CLOSEST TO YOU

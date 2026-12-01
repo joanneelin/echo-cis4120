@@ -25,6 +25,9 @@ import { DevControl } from './src/components/DevControl';
 import { usePresence } from './src/presence/usePresence';
 import { useCapsule } from './src/data/useCapsule';
 import { useCapsuleList } from './src/data/useCapsuleList';
+import { useNearbyOpen, OpenCapsule } from './src/data/useNearbyOpen';
+import { TakeSlot } from './src/screens/TakeSlot';
+import { usePosition } from './src/location/PositionProvider';
 import { createCapsule } from './src/supabase/createCapsule';
 import { useAuth, whoAmI, whoElse, DEMO_ACCOUNTS } from './src/supabase/auth';
 import { DEMO_CAPSULE, Capsule } from './src/data/capsules';
@@ -33,7 +36,7 @@ import { DEMO_CAPSULE, Capsule } from './src/data/capsules';
  *  one before it, so the prototype cannot be walked into a state the real app
  *  could never produce. The style guide and the proof screen sit outside it,
  *  because neither is part of the story. */
-type Screen = 'home' | 'approach' | 'retake' | 'unlocked' | 'compose' | 'seal' | 'create' | 'styles' | 'proof';
+type Screen = 'home' | 'approach' | 'retake' | 'unlocked' | 'compose' | 'seal' | 'create' | 'takeSlot' | 'styles' | 'proof';
 
 export default function App() {
   const [loaded] = useFonts({
@@ -74,6 +77,9 @@ function Shell() {
   const presence = usePresence(open.id, auth.session);
   const capsule = useCapsule(open.id, auth.session, presence.everyoneHere);
   const list = useCapsuleList(auth.session, presence.everyoneHere);
+  const { position } = usePosition();
+  const nearby = useNearbyOpen(auth.session, position);
+  const [slot, setSlot] = useState<OpenCapsule | null>(null);
 
   // Presence follows the proximity gate rather than a tap: arriving somewhere
   // is the event, so nobody has to tell the app they got there.
@@ -104,8 +110,10 @@ function Shell() {
           <Home
             capsules={list.capsules}
             me={whoAmI(auth.session)}
+            openNearby={nearby.capsules}
             onOpen={(c) => { setOpen(c); setScreen('approach'); }}
             onCreate={() => setScreen('create')}
+            onTakeSlot={(c) => { setSlot(c); setScreen('takeSlot'); }}
           />
         )}
         {screen === 'approach' && (
@@ -161,6 +169,15 @@ function Shell() {
             me={whoAmI(auth.session)}
             onCancel={() => { void list.refresh(); setScreen('home'); }}
             onCreated={onCreated}
+          />
+        )}
+        {screen === 'takeSlot' && slot && (
+          <TakeSlot
+            capsule={slot}
+            me={whoAmI(auth.session)}
+            join={nearby.join}
+            onCancel={() => { setSlot(null); setScreen('home'); }}
+            onJoined={async () => { setSlot(null); await list.refresh(); setScreen('home'); }}
           />
         )}
         {screen === 'styles' && <HelloStyles />}
