@@ -132,7 +132,27 @@ const id = `test_${Date.now().toString(36)}`;
   await c.from('sealed_cards').insert({ capsule_id: openId, author_id: uid, body: 'mine' });
 
   const mia = createClient(env.EXPO_PUBLIC_SUPABASE_URL, env.EXPO_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
-  await mia.auth.signInWithPassword({ email: 'mia@echo.test', password: env.EXPO_PUBLIC_DEMO_PASSWORD });
+  const { data: miaAuth2 } = await mia.auth.signInWithPassword({
+    email: 'mia@echo.test', password: env.EXPO_PUBLIC_DEMO_PASSWORD,
+  });
+  const miaId = miaAuth2.user!.id;
+
+  // A slot left open for nobody is open to nobody. Standing somewhere proves
+  // you were there and nothing else, so without a name a stranger could seal
+  // a card in, read the other one when it opened, and keep the capsule shut
+  // by never coming back.
+  const unnamed = await mia.rpc('capsules_open_near', { p_lat: 41.5, p_lng: -124.5, p_radius_m: 200 });
+  assert.ok(!unnamed.error, `open lookup: ${unnamed.error?.message}. Has migration-009 been run?`);
+  assert.strictEqual((unnamed.data ?? []).filter((r: { id: string }) => r.id === openId).length, 0,
+    'a slot left for nobody must not surface for anyone');
+  ok('a slot left for nobody is open to nobody');
+
+  const sneak = await mia.rpc('join_capsule', { cid: openId, body: 'uninvited' });
+  assert.strictEqual(sneak.data, false, 'an unnamed slot must not be joinable');
+  ok('and cannot be taken even by asking for it directly');
+
+  // Left for her specifically from here on.
+  await c.from('capsules').update({ slot_for: miaId }).eq('id', openId);
 
   // Not a member, so it is invisible through the ordinary read.
   const unseen = await mia.from('capsules').select('id').eq('id', openId);

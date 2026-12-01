@@ -11,6 +11,7 @@ import { Bottle } from '../components/Bottle';
 import { MapCanvas, MapPin } from '../components/MapCanvas';
 import { T, GUT, TOP, ROLES } from '../theme';
 import { usePosition } from '../location/PositionProvider';
+import type { Person } from '../data/usePeople';
 
 /** Sealing a new capsule where you are standing.
  *
@@ -20,13 +21,16 @@ import { usePosition } from '../location/PositionProvider';
 type Step = 'place' | 'photo' | 'card' | 'sealing' | 'done';
 
 export function CreateCapsule({
-  onCancel, onCreated, me,
+  onCancel, onCreated, me, people,
 }: {
   /** Who is signed in, so the card you are about to seal is yours. */
   me: string;
+  /** Who a slot could be left for. */
+  people: Person[];
   onCancel: () => void;
   onCreated: (input: {
     place: string; note: string; photoUri: string | null; openSlot: boolean;
+    slotFor: string | null;
     coord: { lat: number; lng: number };
   }) => Promise<boolean>;
 }) {
@@ -34,7 +38,8 @@ export function CreateCapsule({
   const [place, setPlace] = useState('');
   const [note, setNote] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [openSlot, setOpenSlot] = useState(true);
+  const [openSlot, setOpenSlot] = useState(false);
+  const [slotFor, setSlotFor] = useState<Person | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { width } = useWindowDimensions();
   const { position, mode } = usePosition();
@@ -177,7 +182,7 @@ export function CreateCapsule({
           </View>
 
           <Pressable
-            onPress={() => setOpenSlot((v) => !v)}
+            onPress={() => { setOpenSlot((v) => !v); if (openSlot) setSlotFor(null); }}
             style={{
               marginTop: 8, padding: 14, flexDirection: 'row', alignItems: 'center',
               backgroundColor: openSlot ? T.surface : T.sand,
@@ -188,13 +193,48 @@ export function CreateCapsule({
             <Icon name={openSlot ? 'plus' : 'close'} size={20} color={openSlot ? 'glassEdge' : 'inkMuted'} />
             <View style={{ marginLeft: 10, flex: 1 }}>
               <Type role="label" color={openSlot ? 'glassEdge' : 'inkMuted'}>
-                {openSlot ? 'One slot still open' : 'Closed off, this one is just yours'}
+                {openSlot ? 'Leave a slot for someone' : 'Closed off, this one is just yours'}
               </Type>
               <Type role="meta" color="inkMuted">
-                {openSlot ? 'Whoever was here can add theirs before it opens' : 'Tap to leave a slot open'}
+                {openSlot ? 'They take it by coming here' : 'Tap to leave a slot open'}
               </Type>
             </View>
           </Pressable>
+
+          {/* A slot is for a person, not for whoever turns up. Standing
+              somewhere proves you were there and nothing else: without a name
+              a stranger could seal a card into this, read yours when it
+              opened, and keep it shut by never coming back. */}
+          {openSlot && (
+            <View style={{ marginTop: 8, padding: 14, backgroundColor: T.surface, borderWidth: 1, borderColor: T.line }}>
+              <Type role="meta" color="inkMuted" style={{ marginBottom: 8 }}>WHO IT IS FOR</Type>
+              {people.length === 0 ? (
+                <Type role="meta" color="wax">Nobody else to leave it for yet</Type>
+              ) : (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                  {people.map((p) => {
+                    const on = slotFor?.id === p.id;
+                    return (
+                      <Pressable
+                        key={p.id}
+                        onPress={() => setSlotFor(on ? null : p)}
+                        style={{
+                          flexDirection: 'row', alignItems: 'center',
+                          marginRight: 8, marginBottom: 8,
+                          paddingVertical: 8, paddingHorizontal: 12,
+                          backgroundColor: on ? T.glassEdge : T.paper,
+                          borderWidth: 1, borderColor: on ? T.glassEdge : T.line,
+                        }}
+                      >
+                        <Avatar name={p.label} width={22} />
+                        <Type role="meta" color={on ? 'surface' : 'ink'} style={{ marginLeft: 6 }}>{p.label}</Type>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          )}
 
           {error && <Type role="meta" color="wax" style={{ marginTop: 12 }}>{error}</Type>}
 
@@ -203,16 +243,25 @@ export function CreateCapsule({
               setStep('sealing');
               setError(null);
               const ok = await onCreated({
-                place: place.trim(), note: note.trim(), photoUri, openSlot, coord: position,
+                place: place.trim(), note: note.trim(), photoUri,
+                openSlot, slotFor: slotFor?.id ?? null, coord: position,
               });
               if (ok) setStep('done');
               else { setError('Could not seal that. Check the connection and try again.'); setStep('card'); }
             }}
-            disabled={!note.trim()}
-            style={{ marginTop: 24, paddingVertical: 15, alignItems: 'center', backgroundColor: note.trim() ? T.wax : T.line }}
+            disabled={!note.trim() || (openSlot && !slotFor)}
+            style={{
+              marginTop: 24, paddingVertical: 15, alignItems: 'center',
+              backgroundColor: note.trim() && !(openSlot && !slotFor) ? T.wax : T.line,
+            }}
           >
             <Type role="label" color="surface">Seal it here</Type>
           </Pressable>
+          {openSlot && !slotFor && (
+            <Type role="meta" color="inkMuted" style={{ textAlign: 'center', marginTop: 8 }}>
+              Choose who the slot is for, or close it off
+            </Type>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     );
@@ -235,7 +284,9 @@ export function CreateCapsule({
             Sealed. It opens when you are standing here again
           </Type>
           <Type role="tag" color="inkMuted" style={{ marginTop: 10 }}>
-            {openSlot ? 'One card in, one slot still open' : 'One card in, closed off'}
+            {openSlot && slotFor
+              ? `One card in, one slot waiting for ${slotFor.label}`
+              : 'One card in, closed off'}
           </Type>
           <Pressable onPress={onCancel} style={{ marginTop: 26, paddingVertical: 14, paddingHorizontal: 34, backgroundColor: T.wax }}>
             <Type role="label" color="surface">Done</Type>

@@ -26,6 +26,7 @@ import { usePresence } from './src/presence/usePresence';
 import { useCapsule } from './src/data/useCapsule';
 import { useCapsuleList } from './src/data/useCapsuleList';
 import { useNearbyOpen, OpenCapsule } from './src/data/useNearbyOpen';
+import { usePeople } from './src/data/usePeople';
 import { TakeSlot } from './src/screens/TakeSlot';
 import { usePosition } from './src/location/PositionProvider';
 import { createCapsule } from './src/supabase/createCapsule';
@@ -80,6 +81,7 @@ function Shell() {
   const { position } = usePosition();
   const nearby = useNearbyOpen(auth.session, position);
   const [slot, setSlot] = useState<OpenCapsule | null>(null);
+  const people = usePeople(auth.session);
 
   // Presence follows the proximity gate rather than a tap: arriving somewhere
   // is the event, so nobody has to tell the app they got there.
@@ -167,6 +169,7 @@ function Shell() {
         {screen === 'create' && (
           <CreateCapsule
             me={whoAmI(auth.session)}
+            people={people}
             onCancel={() => { void list.refresh(); setScreen('home'); }}
             onCreated={onCreated}
           />

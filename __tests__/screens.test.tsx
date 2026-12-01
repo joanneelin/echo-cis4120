@@ -158,7 +158,7 @@ describe('every screen renders', () => {
     draw(<SealCanvas items={[]} retakeUri={null} addLayer={asyncNoop} onDone={noop} />));
 
   it('create a capsule', () =>
-    draw(withPosition(<CreateCapsule me="Mia" onCancel={noop} onCreated={asyncNoop} />)));
+    draw(withPosition(<CreateCapsule me="Mia" people={[{ id: "u1", label: "Joanne" }]} onCancel={noop} onCreated={asyncNoop} />)));
 
   it('the proof panel, signed out', () => draw(<SealProof session={null} />));
 

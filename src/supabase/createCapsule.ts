@@ -7,6 +7,9 @@ export async function createCapsule(
   session: Session | null,
   input: {
     place: string; note: string; photoUri: string | null; openSlot: boolean;
+    /** Who the open slot is for. A slot with nobody named is open to nobody,
+     *  because standing somewhere proves you were there and nothing else. */
+    slotFor: string | null;
     coord: { lat: number; lng: number };
   },
 ): Promise<boolean> {
@@ -25,7 +28,8 @@ export async function createCapsule(
     lng: input.coord.lng,
     backstop: backstop.toISOString().slice(0, 10),
     created_by: uid,
-    open_slot: input.openSlot,
+    open_slot: input.openSlot && Boolean(input.slotFor),
+    slot_for: input.openSlot ? input.slotFor : null,
   });
   if (cap.error) { console.warn('capsule insert:', cap.error.message); return false; }
 
