@@ -4,11 +4,11 @@ import { supabase, isConfigured } from './client';
 
 /** The two seeded accounts, so each phone can sign in with one tap.
  *
- *  The password comes from .env, which is gitignored, so it is never written
- *  into a committed file. Note that EXPO_PUBLIC_ values are baked into the JS
- *  bundle: this keeps the password out of git, it does not make it secret.
- *  That is acceptable only because these are throwaway accounts holding no real
- *  data. Do not reuse the pattern for anything that matters. */
+ *  The password comes from .env. EXPO_PUBLIC_ values are baked into the JS
+ *  bundle, so it is not secret wherever it is stored. That is acceptable only
+ *  because these are throwaway accounts holding no real data, and because
+ *  row-level security decides what each one can read. Do not reuse the pattern
+ *  for anything that matters. */
 export const DEMO_ACCOUNTS = [
   { label: 'Joanne', email: 'joanne@echo.test', avatar: 'dog' },
   { label: 'Mia', email: 'mia@echo.test', avatar: 'cat' },

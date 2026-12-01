@@ -68,7 +68,9 @@ works with supabase-js. Copy that one.
 **Never copy `service_role` or anything labelled Secret key.** Those bypass
 every policy in `schema.sql`.
 
-Then in this folder: `cp .env.example .env`, and paste both values in
+A working `.env` is already committed and points at the project this app
+was built against, so there is nothing to do unless you are pointing it at a
+new project. In that case edit `.env` in this folder and replace both values
 
 ```
 EXPO_PUBLIC_SUPABASE_URL=https://xxxxxxxx.supabase.co
