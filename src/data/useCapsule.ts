@@ -72,16 +72,22 @@ export function useCapsule(capsuleId: string, session: Session | null, atSpot: b
 
     // The bucket is private, so each photo needs a short-lived signed URL.
     const rows = layerRes.data ?? [];
+    const sign = async (path: string) =>
+      (await supabase!.storage.from('layers').createSignedUrl(path, 3600)).data?.signedUrl ?? null;
+
     const signed = await Promise.all(rows.map(async (r) => {
       let url: string | null = null;
-      if (r.photo_path) {
-        const s = await supabase!.storage.from('layers').createSignedUrl(r.photo_path, 3600);
-        url = s.data?.signedUrl ?? null;
-      }
+      if (r.photo_path) url = await sign(r.photo_path);
+
+      // A photo item stores the path it was uploaded to, not a signed URL:
+      // signed URLs expire, so they are minted on read rather than saved.
+      const items = await Promise.all(((r.items ?? []) as Item[]).map(async (it) =>
+        it.kind === 'photo' && it.uri ? { ...it, uri: (await sign(it.uri)) ?? undefined } : it));
+
       return {
         id: r.id,
         note: r.note,
-        items: (r.items ?? []) as Item[],
+        items,
         photoPath: r.photo_path,
         photoUrl: url,
         createdAt: r.created_at,
@@ -118,17 +124,37 @@ export function useCapsule(capsuleId: string, session: Session | null, atSpot: b
         }
       }
 
+      // Each photo on the canvas is a local file until it is uploaded. The
+      // item keeps the storage path afterwards, so the layer still has its
+      // pictures on another device and after a restart.
+      const stored = await Promise.all(items.map(async (it) => {
+        if (it.kind !== 'photo' || !it.uri || !/^(file|blob|data|content):/.test(it.uri)) return it;
+        const path = `${capsuleId}/${myId}/${Date.now()}-${it.id}.jpg`;
+        try {
+          const res = await fetch(it.uri);
+          const bytes = await res.arrayBuffer();
+          const up = await supabase!.storage
+            .from('layers')
+            .upload(path, bytes, { contentType: 'image/jpeg', upsert: true });
+          if (up.error) { setError(`photo upload failed: ${up.error.message}`); return it; }
+          return { ...it, uri: path };
+        } catch (e) {
+          setError(`photo read failed: ${(e as Error).message}`);
+          return it;
+        }
+      }));
+
       // note is the text items joined up: a plain-text summary alongside the
       // positioned version, so a layer still reads as something without the
       // canvas to lay it out on.
-      const note = items.filter((i) => i.kind === 'text' && i.text?.trim())
+      const note = stored.filter((i) => i.kind === 'text' && i.text?.trim())
         .map((i) => i.text!.trim()).join('\n');
 
       const ins = await supabase.from('layers').insert({
         capsule_id: capsuleId,
         author_id: myId,
         note: note || null,
-        items,
+        items: stored,
         photo_path: photoPath,
       });
       if (ins.error) { setError(ins.error.message); return false; }

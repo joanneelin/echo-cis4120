@@ -13,6 +13,10 @@ export type Item = {
   x: number;
   y: number;
   text?: string;
+  /** For a photo: the picture itself. An item used to borrow whatever photo
+   *  the screen happened to be holding, so dropping one before a photo
+   *  existed placed an empty box. */
+  uri?: string;
 };
 
 export const TRAY: { kind: ItemKind; label: string }[] = [
@@ -36,10 +40,11 @@ export function ItemBody({
 }: { item: Item; photoUri?: string | null; faded?: boolean }) {
   const o = faded ? 0.75 : 1;
   switch (item.kind) {
-    case 'photo':
-      return photoUri ? (
+    case 'photo': {
+      const src = item.uri ?? photoUri;
+      return src ? (
         <Image
-          source={{ uri: photoUri }}
+          source={{ uri: src }}
           style={{ width: '100%', height: '100%', opacity: o, backgroundColor: T.sand }}
           resizeMode="cover"
         />
@@ -51,6 +56,7 @@ export function ItemBody({
           <Icon name="camera" size={20} color="inkMuted" />
         </View>
       );
+    }
     case 'text':
       return (
         <Type role="hand" numberOfLines={3} style={{ opacity: o }}>

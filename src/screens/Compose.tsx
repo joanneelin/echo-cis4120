@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
 import {
   View, Pressable, TextInput, Modal, useWindowDimensions,
-  KeyboardAvoidingView, Platform,
+  KeyboardAvoidingView, Platform, ActivityIndicator,
 } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useSharedValue, useAnimatedStyle, runOnJS, withTiming } from 'react-native-reanimated';
 import { Type } from '../components/Type';
@@ -34,20 +35,42 @@ export function Compose({
   const [draft, setDraft] = useState('');
   const nextId = useRef(0);
 
-  const addItem = (kind: ItemKind, pageX: number, pageY: number) => {
-    const size = ITEM_SIZE[kind];
-    const x = (pageX - GUT - size.w / 2) / canvasW;
-    const y = (pageY - canvasTop - size.h / 2) / canvasH;
-    if (x < -0.15 || x > 1 || y < -0.1 || y > 1) return;   // dropped outside
+  // Where a photo was dropped, held while the camera is open so the picture
+  // lands where it was put down rather than somewhere arbitrary.
+  const [shooting, setShooting] = useState<{ x: number; y: number } | null>(null);
+  const [permission, requestPermission] = useCameraPermissions();
+  const cam = useRef<CameraView>(null);
+  const [busy, setBusy] = useState(false);
+
+  const place = (kind: ItemKind, x: number, y: number, uri?: string) => {
     const item: Item = {
       id: `i${nextId.current++}`,
       kind,
       x: Math.min(0.96, Math.max(0, x)),
       y: Math.min(0.94, Math.max(0, y)),
       text: kind === 'text' ? '' : undefined,
+      uri,
     };
     setItems((prev) => [...prev, item]);
     if (kind === 'text') { setEditing(item); setDraft(''); }
+    return item;
+  };
+
+  const addItem = (kind: ItemKind, pageX: number, pageY: number) => {
+    const size = ITEM_SIZE[kind];
+    const x = (pageX - GUT - size.w / 2) / canvasW;
+    const y = (pageY - canvasTop - size.h / 2) / canvasH;
+    if (x < -0.15 || x > 1 || y < -0.1 || y > 1) return;   // dropped outside
+
+    // A photo needs a photo. Dropping the chip opens the camera and the
+    // picture lands where it was put down, so the tray item is a source in
+    // its own right rather than a reference to whatever an earlier screen
+    // happened to be holding.
+    if (kind === 'photo' && !photoUri) {
+      setShooting({ x: Math.min(0.96, Math.max(0, x)), y: Math.min(0.94, Math.max(0, y)) });
+      return;
+    }
+    place(kind, x, y, kind === 'photo' ? photoUri ?? undefined : undefined);
   };
 
   const moveItem = (id: string, x: number, y: number) => {
@@ -108,9 +131,7 @@ export function Compose({
           <TrayChip
             key={t.kind}
             kind={t.kind}
-            // Nothing to put down if no photo was taken.
-            label={t.kind === 'photo' && !photoUri ? 'no photo' : t.label}
-            disabled={t.kind === 'photo' && !photoUri}
+            label={t.kind === 'photo' && !photoUri ? 'take one' : t.label}
             onDrop={addItem}
           />
         ))}
@@ -128,6 +149,60 @@ export function Compose({
           {items.length === 0 ? 'Put something on the paper first' : 'You pinch it into the bottle next'}
         </Type>
       </View>
+
+      {/* taking the photo a dropped photo item needs */}
+      <Modal visible={!!shooting} animationType="slide" onRequestClose={() => setShooting(null)}>
+        <View style={{ flex: 1, backgroundColor: T.ink }}>
+          {permission?.granted ? (
+            <>
+              <CameraView ref={cam} style={{ flex: 1 }} facing="back" />
+              <View style={{ position: 'absolute', left: 0, right: 0, top: 50, alignItems: 'center' }}>
+                <Type role="label" color="surface">Take the photo for this layer</Type>
+              </View>
+              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 40, alignItems: 'center' }}>
+                <Pressable
+                  onPress={async () => {
+                    if (busy || !shooting) return;
+                    setBusy(true);
+                    try {
+                      const shot = await cam.current?.takePictureAsync({ quality: 0.7 });
+                      if (shot?.uri) place('photo', shooting.x, shooting.y, shot.uri);
+                    } finally {
+                      setBusy(false);
+                      setShooting(null);
+                    }
+                  }}
+                  style={{
+                    width: 76, height: 76, borderRadius: 38, backgroundColor: busy ? T.waxPress : T.wax,
+                    alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: T.surface,
+                  }}
+                >
+                  {busy ? <ActivityIndicator color={T.surface} /> : <Icon name="camera" size={28} color="surface" />}
+                </Pressable>
+                <Pressable onPress={() => setShooting(null)} style={{ marginTop: 14 }}>
+                  <Type role="meta" color="glassFog">Cancel</Type>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: GUT * 2 }}>
+              <Icon name="camera" size={32} color="surface" />
+              <Type role="body" color="surface" style={{ marginTop: 14, textAlign: 'center' }}>
+                Echo needs the camera to put a photo on the canvas
+              </Type>
+              <Pressable
+                onPress={requestPermission}
+                style={{ marginTop: 18, paddingVertical: 13, paddingHorizontal: 26, backgroundColor: T.wax }}
+              >
+                <Type role="label" color="surface">Allow the camera</Type>
+              </Pressable>
+              <Pressable onPress={() => setShooting(null)} style={{ marginTop: 14 }}>
+                <Type role="meta" color="glassFog">Cancel</Type>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      </Modal>
 
       {/* writing into a text item */}
       <Modal visible={!!editing} transparent animationType="fade" onRequestClose={() => setEditing(null)}>
