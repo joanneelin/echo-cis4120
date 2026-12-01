@@ -166,30 +166,13 @@ function Shell() {
       </View>
 
       <AccountBar auth={auth} backend={presence.backend} />
-      <DevControl capsules={list.capsules} near={open} />
-      <Reference screen={screen} onPick={setScreen} />
+      <DevControl
+        capsules={list.capsules}
+        near={open}
+        showing={screen === 'styles' || screen === 'proof' ? screen : 'app'}
+        onShow={(what) => setScreen(what === 'app' ? 'home' : what)}
+      />
     </SafeAreaView>
-  );
-}
-
-/** Two screens that are not part of the story: the style guide and the panel
- *  that shows what the database actually returned. Kept out of the flow. */
-function Reference({ screen, onPick }: { screen: Screen; onPick: (s: Screen) => void }) {
-  const inFlow = !['styles', 'proof'].includes(screen);
-  return (
-    <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: T.line, backgroundColor: T.surface }}>
-      {(['styles', 'proof'] as const).map((n) => (
-        <Pressable key={n} onPress={() => onPick(n)} style={{ paddingVertical: 10, paddingHorizontal: 14 }}>
-          <Type role="meta" color={screen === n ? 'glassEdge' : 'inkMuted'}>{n}</Type>
-        </Pressable>
-      ))}
-      <View style={{ flex: 1 }} />
-      {!inFlow && (
-        <Pressable onPress={() => onPick('home')} style={{ paddingVertical: 10, paddingHorizontal: 14 }}>
-          <Type role="meta" color="wax">back to the app</Type>
-        </Pressable>
-      )}
-    </View>
   );
 }
 

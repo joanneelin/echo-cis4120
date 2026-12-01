@@ -20,7 +20,16 @@ const PRESETS: [string, number][] = [
   ['8 m', 8],
 ];
 
-export function DevControl({ capsules, near }: { capsules: Capsule[]; near: Capsule }) {
+export function DevControl({
+  capsules, near, onShow, showing,
+}: {
+  capsules: Capsule[];
+  near: Capsule;
+  /** The two reference screens. They are not part of the story, so they live
+   *  in here rather than on a bar across the bottom of the app. */
+  onShow: (what: 'styles' | 'proof' | 'app') => void;
+  showing: 'styles' | 'proof' | 'app';
+}) {
   const { accuracyM, mode, permission, setMode, setManualNear } = usePosition();
   const { distanceM, stage } = useDistanceTo(near.coord);
   const [open, setOpen] = useState(false);
@@ -113,6 +122,39 @@ export function DevControl({ capsules, near }: { capsules: Capsule[]; near: Caps
                 : 'accurate outdoors. Expect tens of metres of error indoors'}
             </Type>
           </Pressable>
+
+          <View style={{ height: 1, backgroundColor: T.line, marginVertical: 18 }} />
+
+          <Type role="meta" color="inkMuted" style={{ marginBottom: 10 }}>
+            REFERENCE, NOT PART OF THE APP
+          </Type>
+
+          {showing !== 'app' && (
+            <Pressable
+              onPress={() => { onShow('app'); setOpen(false); }}
+              style={{ paddingVertical: 12, paddingHorizontal: 14, marginBottom: 8, backgroundColor: T.wax }}
+            >
+              <Type role="label" color="surface">Back to the app</Type>
+            </Pressable>
+          )}
+
+          {([
+            ['styles', 'Style guide', 'Every colour, type role and icon in one place'],
+            ['proof', 'What the database returned', 'The raw response, to show the sealed cards are withheld'],
+          ] as const).map(([key, label, note]) => (
+            <Pressable
+              key={key}
+              onPress={() => { onShow(key); setOpen(false); }}
+              style={{
+                paddingVertical: 12, paddingHorizontal: 14, marginBottom: 8,
+                backgroundColor: showing === key ? T.glassEdge : T.paper,
+                borderWidth: 1, borderColor: showing === key ? T.glassEdge : T.line,
+              }}
+            >
+              <Type role="label" color={showing === key ? 'surface' : 'ink'}>{label}</Type>
+              <Type role="meta" color={showing === key ? 'glassFog' : 'inkMuted'}>{note}</Type>
+            </Pressable>
+          ))}
         </View>
       </Modal>
     </>
