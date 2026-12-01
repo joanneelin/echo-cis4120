@@ -54,10 +54,10 @@ const ITEMS: Item[] = [
 describe('every screen renders', () => {
   it('the style guide, with all ten colours and nine roles', () => draw(<HelloStyles />));
 
-  it('home', () => draw(withPosition(<Home capsules={CAPSULES} onOpen={noop} onCreate={noop} />)));
+  it('home', () => draw(withPosition(<Home capsules={CAPSULES} me="Mia" onOpen={noop} onCreate={noop} />)));
 
   it('home with an empty capsule list', () =>
-    draw(withPosition(<Home capsules={[]} onOpen={noop} onCreate={noop} />)));
+    draw(withPosition(<Home capsules={[]} me="Joanne" onOpen={noop} onCreate={noop} />)));
 
   it('approach, far away', () =>
     draw(withPosition(<Approach capsule={DEMO_CAPSULE} presence={presence()} me="Joanne" onBack={noop} onRetake={noop} />, 5000)));
@@ -106,7 +106,22 @@ describe('every screen renders', () => {
     draw(<SealCanvas items={[]} retakeUri={null} addLayer={asyncNoop} onDone={noop} />));
 
   it('create a capsule', () =>
-    draw(withPosition(<CreateCapsule onCancel={noop} onCreated={asyncNoop} />)));
+    draw(withPosition(<CreateCapsule me="Mia" onCancel={noop} onCreated={asyncNoop} />)));
 
   it('the proof panel, signed out', () => draw(<SealProof session={null} />));
+
+  // Three screens in a row named a fixed person instead of whoever was signed
+  // in. This asserts the name reaches the screen rather than being assumed.
+  it('names whoever is signed in, not a fixed person', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(withPosition(
+        <Home capsules={CAPSULES} me="Mia" onOpen={noop} onCreate={noop} />,
+      ) as React.ReactElement);
+    });
+    const text = JSON.stringify(tree!.toJSON());
+    expect(text).toContain('Mia');
+    expect(text).not.toContain('Joanne');
+    act(() => tree!.unmount());
+  });
 });

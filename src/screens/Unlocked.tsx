@@ -3,7 +3,8 @@ import { View, ScrollView, Pressable, Image, ActivityIndicator, RefreshControl }
 import { Type, s } from '../components/Type';
 import { ItemBody, ITEM_SIZE, CANVAS_ASPECT } from '../components/CanvasItem';
 import { Bottle } from '../components/Bottle';
-import { Padlock, Heart, Doodle, Dog, Cat } from '../components/Icon';
+import { Padlock, Heart, Doodle } from '../components/Icon';
+import { Avatar } from '../components/Avatar';
 import { T, GUT } from '../theme';
 import { CONTENTS } from '../data/capsules';
 import type { Card, Layer } from '../data/useCapsule';
@@ -125,7 +126,7 @@ export function Unlocked({
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {card.mine ? <Dog width={26} /> : <Cat width={26} />}
+              <Avatar name={who} width={26} />
               <Type role="label" style={{ marginLeft: 8 }}>{who}</Type>
               <View style={{ flex: 1 }} />
               <Type role="meta" color="inkMuted">sealed in May</Type>

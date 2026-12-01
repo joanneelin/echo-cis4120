@@ -3,9 +3,10 @@ import { View, ScrollView, Pressable, useWindowDimensions } from 'react-native';
 import { Type, s } from '../components/Type';
 import { T, GUT, TOP } from '../theme';
 import { MapCanvas, MapPin } from '../components/MapCanvas';
-import { Dog, Icon } from '../components/Icon';
+import { Icon } from '../components/Icon';
 import { Bottle } from '../components/Bottle';
-import { YOU, Capsule } from '../data/capsules';
+import { Capsule } from '../data/capsules';
+import { Avatar } from '../components/Avatar';
 import { useByDistance } from '../location/useDistance';
 import { stageFor } from '../location/gate';
 import { formatDistance } from '../location/gate';
@@ -14,9 +15,11 @@ import { formatDistance } from '../location/gate';
  *  list rather than a row in it, so the one thing worth acting on does not
  *  carry the same weight as the sealed ones. */
 export function Home({
-  capsules, onOpen, onCreate,
+  capsules, me, onOpen, onCreate,
 }: {
   capsules: Capsule[];
+  /** Who is signed in. The account card used to name a fixed person. */
+  me: string;
   onOpen: (c: Capsule) => void;
   onCreate: () => void;
 }) {
@@ -68,11 +71,12 @@ export function Home({
             padding: 12,
           }}
         >
-          <Dog width={34} />
+          <Avatar name={me} width={34} />
           <View style={{ marginLeft: 10 }}>
-            <Type role="label">{YOU}</Type>
+            <Type role="label">{me}</Type>
             <Type role="meta" color="inkMuted">
-              {capsules.length} capsules, {inReach ? '1 in reach' : 'none in reach'}
+              {capsules.length} {capsules.length === 1 ? 'capsule' : 'capsules'},{' '}
+              {inReach ? '1 in reach' : 'none in reach'}
             </Type>
           </View>
         </View>

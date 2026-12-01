@@ -10,9 +10,15 @@ import { supabase, isConfigured } from './client';
  *  That is acceptable only because these are throwaway accounts holding no real
  *  data. Do not reuse the pattern for anything that matters. */
 export const DEMO_ACCOUNTS = [
-  { label: 'Joanne', email: 'joanne@echo.test' },
-  { label: 'Mia', email: 'mia@echo.test' },
+  { label: 'Joanne', email: 'joanne@echo.test', avatar: 'dog' },
+  { label: 'Mia', email: 'mia@echo.test', avatar: 'cat' },
 ] as const;
+
+/** Which drawn face belongs to a name. Kept here with the accounts so no
+ *  screen has to decide, and so "you" is never drawn as a fixed person. */
+export function avatarFor(name: string): 'dog' | 'cat' {
+  return DEMO_ACCOUNTS.find((a) => a.label === name)?.avatar ?? 'dog';
+}
 
 const demoPassword = process.env.EXPO_PUBLIC_DEMO_PASSWORD;
 

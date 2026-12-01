@@ -103,6 +103,7 @@ function Shell() {
         {screen === 'home' && (
           <Home
             capsules={list.capsules}
+            me={whoAmI(auth.session)}
             onOpen={(c) => { setOpen(c); setScreen('approach'); }}
             onCreate={() => setScreen('create')}
           />
@@ -155,6 +156,7 @@ function Shell() {
         )}
         {screen === 'create' && (
           <CreateCapsule
+            me={whoAmI(auth.session)}
             onCancel={() => { void list.refresh(); setScreen('home'); }}
             onCreated={onCreated}
           />

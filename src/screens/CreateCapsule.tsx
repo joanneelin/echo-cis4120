@@ -5,7 +5,8 @@ import {
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Type, s } from '../components/Type';
-import { Icon, Padlock, Dog } from '../components/Icon';
+import { Icon, Padlock } from '../components/Icon';
+import { Avatar } from '../components/Avatar';
 import { Bottle } from '../components/Bottle';
 import { MapCanvas, MapPin } from '../components/MapCanvas';
 import { T, GUT, TOP, ROLES } from '../theme';
@@ -19,8 +20,10 @@ import { usePosition } from '../location/PositionProvider';
 type Step = 'place' | 'photo' | 'card' | 'sealing' | 'done';
 
 export function CreateCapsule({
-  onCancel, onCreated,
+  onCancel, onCreated, me,
 }: {
+  /** Who is signed in, so the card you are about to seal is yours. */
+  me: string;
   onCancel: () => void;
   onCreated: (input: {
     place: string; note: string; photoUri: string | null; openSlot: boolean;
@@ -167,8 +170,8 @@ export function CreateCapsule({
             WHO THIS ONE IS FOR
           </Type>
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: T.surface, borderWidth: 1, borderColor: T.line, padding: 14 }}>
-            <Dog width={30} />
-            <Type role="label" style={{ marginLeft: 10 }}>Your card</Type>
+            <Avatar name={me} width={30} />
+            <Type role="label" style={{ marginLeft: 10 }}>{me}, your card</Type>
             <View style={{ flex: 1 }} />
             <Padlock width={18} shut color="glassEdge" />
           </View>
