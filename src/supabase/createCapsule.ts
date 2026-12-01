@@ -42,9 +42,12 @@ export async function createCapsule(
     try {
       const res = await fetch(input.photoUri);
       const bytes = await res.arrayBuffer();
+      // One fixed path per capsule: this is the photo the retake lines up
+      // against, and anyone opening the capsule has to be able to find it
+      // without knowing who sealed it.
       await supabase.storage
         .from('layers')
-        .upload(`${id}/${uid}/original.jpg`, bytes, { contentType: 'image/jpeg' });
+        .upload(`${id}/original.jpg`, bytes, { contentType: 'image/jpeg', upsert: true });
     } catch (e) {
       console.warn('photo upload:', (e as Error).message);
     }

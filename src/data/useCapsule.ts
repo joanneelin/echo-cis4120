@@ -20,6 +20,8 @@ export type Card = { id: string; authorId: string; body: string; mine: boolean }
 
 export type CapsuleState = {
   isOpen: boolean;
+  /** The photo this capsule was sealed with. What the retake overlays. */
+  originalUrl: string | null;
   cards: Card[];
   layers: Layer[];
   loading: boolean;
@@ -30,6 +32,7 @@ export type CapsuleState = {
 
 export function useCapsule(capsuleId: string, session: Session | null, atSpot: boolean): CapsuleState {
   const [isOpen, setIsOpen] = useState(false);
+  const [originalUrl, setOriginalUrl] = useState<string | null>(null);
   const [cards, setCards] = useState<Card[]>([]);
   const [layers, setLayers] = useState<Layer[]>([]);
   const [loading, setLoading] = useState(false);
@@ -42,6 +45,11 @@ export function useCapsule(capsuleId: string, session: Session | null, atSpot: b
     if (!live || !supabase || !myId) return;
     setLoading(true);
     setError(null);
+
+    // The sealing photo is not gated: it is the thing you are standing there
+    // trying to reproduce, so you need to see it before the capsule opens.
+    const orig = await supabase.storage.from('layers').createSignedUrl(`${capsuleId}/original.jpg`, 3600);
+    setOriginalUrl(orig.data?.signedUrl ?? null);
 
     const openRes = await supabase.rpc('capsule_is_open', { cid: capsuleId });
     const open = Boolean(openRes.data);
@@ -131,5 +139,5 @@ export function useCapsule(capsuleId: string, session: Session | null, atSpot: b
     [live, myId, capsuleId, refresh],
   );
 
-  return { isOpen, cards, layers, loading, error, refresh, addLayer };
+  return { isOpen, originalUrl, cards, layers, loading, error, refresh, addLayer };
 }

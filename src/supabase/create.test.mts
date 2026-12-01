@@ -95,7 +95,21 @@ const id = `test_${Date.now().toString(36)}`;
   assert.strictEqual(sealed.data?.length, 0, 'layers should be withheld once resealed');
   ok('layers are withheld again once you walk away');
 
-  await c.storage.from('layers').remove([path]);
+  // The sealing photo: one fixed path per capsule, readable by anyone on it
+  // before the capsule opens, because it is what you line the retake up with.
+  const origPath = `${id}/original.jpg`;
+  const origUp = await c.storage.from('layers').upload(origPath, bytes, {
+    contentType: 'image/jpeg', upsert: true,
+  });
+  assert.ok(!origUp.error, `original upload: ${origUp.error?.message}`);
+
+  await c.from('presence').upsert({ capsule_id: id, user_id: uid, at_spot: false }, { onConflict: 'capsule_id,user_id' });
+  const sealedOrig = await c.storage.from('layers').createSignedUrl(origPath, 60);
+  assert.ok(sealedOrig.data?.signedUrl,
+    'the sealing photo must be reachable while the capsule is still sealed');
+  ok('the sealing photo is readable before the capsule opens, so the retake has something to line up against');
+
+  await c.storage.from('layers').remove([path, origPath]);
 }
 
 // Clean up, so running this repeatedly does not litter the project.

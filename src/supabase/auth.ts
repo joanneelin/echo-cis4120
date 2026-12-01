@@ -59,3 +59,10 @@ export function whoAmI(session: Session | null): string {
   const email = session?.user?.email;
   return DEMO_ACCOUNTS.find((a) => a.email === email)?.label ?? 'nobody';
 }
+
+/** The other account. Used to label writing that is not yours: with two
+ *  accounts the other one is simply whichever you are not signed in as. */
+export function whoElse(session: Session | null): string {
+  const email = session?.user?.email;
+  return DEMO_ACCOUNTS.find((a) => a.email !== email)?.label ?? 'them';
+}

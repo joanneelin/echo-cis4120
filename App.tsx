@@ -26,7 +26,7 @@ import { usePresence } from './src/presence/usePresence';
 import { useCapsule } from './src/data/useCapsule';
 import { useCapsuleList } from './src/data/useCapsuleList';
 import { createCapsule } from './src/supabase/createCapsule';
-import { useAuth, whoAmI, DEMO_ACCOUNTS } from './src/supabase/auth';
+import { useAuth, whoAmI, whoElse, DEMO_ACCOUNTS } from './src/supabase/auth';
 import { DEMO_CAPSULE, Capsule } from './src/data/capsules';
 
 /** The flow is a sequence, not a menu. Each screen is reached only from the
@@ -117,6 +117,7 @@ function Shell() {
         )}
         {screen === 'retake' && (
           <Retake
+            originalUrl={capsule.originalUrl}
             onBack={() => setScreen('approach')}
             onCaptured={(uri) => { setRetakeUri(uri); setScreen('unlocked'); }}
           />
@@ -126,6 +127,8 @@ function Shell() {
             cards={capsule.cards}
             layers={capsule.layers}
             loading={capsule.loading}
+            me={whoAmI(auth.session)}
+            them={whoElse(auth.session)}
             onRefresh={capsule.refresh}
             onAddLayer={() => setScreen('compose')}
           />

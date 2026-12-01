@@ -71,7 +71,7 @@ describe('every screen renders', () => {
       />, 8)));
 
   it('unlocked, with nothing added yet', () =>
-    draw(<Unlocked cards={[]} layers={[]} loading={false} onRefresh={noop} onAddLayer={noop} />));
+    draw(<Unlocked cards={[]} layers={[]} loading={false} me="Joanne" them="Mia" onRefresh={noop} onAddLayer={noop} />));
 
   it('unlocked, with a card and a positioned layer', () =>
     draw(
@@ -81,7 +81,7 @@ describe('every screen renders', () => {
           id: 'l1', note: 'came back', items: ITEMS, photoPath: null,
           photoUrl: null, createdAt: new Date().toISOString(), mine: true,
         }]}
-        loading={false} onRefresh={noop} onAddLayer={noop}
+        loading={false} me="Mia" them="Joanne" onRefresh={noop} onAddLayer={noop}
       />,
     ));
 

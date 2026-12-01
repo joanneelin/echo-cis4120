@@ -10,7 +10,14 @@ import { ORIGINAL_PHOTO, ORIGINAL_ASPECT, OVERLAY_OPACITY } from '../data/origin
 
 /** The camera, with the capsule's original photo laid over the live preview so
  *  the shot can be lined up again from the same spot. */
-export function Retake({ onCaptured, onBack }: { onCaptured: (uri: string) => void; onBack: () => void }) {
+export function Retake({
+  onCaptured, onBack, originalUrl,
+}: {
+  onCaptured: (uri: string) => void;
+  onBack: () => void;
+  /** The photo this capsule was sealed with, if it has one. */
+  originalUrl?: string | null;
+}) {
   const [permission, requestPermission] = useCameraPermissions();
   const [busy, setBusy] = useState(false);
   const cam = useRef<CameraView>(null);
@@ -66,7 +73,13 @@ export function Retake({ onCaptured, onBack }: { onCaptured: (uri: string) => vo
 
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ width: frameW, height: frameH }}>
-          {ORIGINAL_PHOTO ? (
+          {originalUrl ? (
+            <Image
+              source={{ uri: originalUrl }}
+              style={{ width: '100%', height: '100%', opacity: OVERLAY_OPACITY }}
+              resizeMode="cover"
+            />
+          ) : ORIGINAL_PHOTO ? (
             <Image
               source={ORIGINAL_PHOTO}
               style={{ width: '100%', height: '100%', opacity: OVERLAY_OPACITY }}
@@ -80,7 +93,9 @@ export function Retake({ onCaptured, onBack }: { onCaptured: (uri: string) => vo
 
         <Type role="label" color="surface" style={{ marginTop: 18 }}>{COPY.retake}</Type>
         <Type role="meta" color="glassFog" style={{ marginTop: 4 }}>
-          The old photo is the faint one
+          {originalUrl || ORIGINAL_PHOTO
+            ? 'The old photo is the faint one'
+            : 'Line it up inside the brackets'}
         </Type>
       </View>
 
@@ -134,20 +149,25 @@ function CornerMarks() {
   );
 }
 
-/** Stands in for the original while no photograph is committed. Drawn, on
- *  palette, and the same aspect ratio, so the alignment behaviour is real. */
+/** Shown when a capsule has no sealed photo to line up against, which is true
+ *  of the seeded ones. It used to draw two trees, which at 38% opacity over a
+ *  camera feed read as two green smears rather than as a missing photo. An
+ *  empty frame that says so is more use: the corner marks still work, so the
+ *  framing behaviour is real, and nothing pretends to be a photograph. */
 function StandInOriginal({ width, height }: { width: number; height: number }) {
   return (
-    <View style={{ width, height, opacity: OVERLAY_OPACITY, backgroundColor: T.paper }}>
-      <Svg width={width} height={height} viewBox="0 0 300 400">
-        <Path d="M0 0 H300 V400 H0 Z" fill={T.sand} />
-        <Path d="M96 400 V120 C96 96 104 72 112 60 C120 72 128 96 128 120 V400 Z" fill={T.glassEdge} />
-        <Path d="M176 400 V150 C176 122 184 96 192 84 C200 96 208 122 208 150 V400 Z" fill={T.glassEdge} />
-        <Path d="M0 340 H300" stroke={T.inkMuted} strokeWidth={8} />
-      </Svg>
-      <View style={{ position: 'absolute', bottom: 10, left: 0, right: 0, alignItems: 'center' }}>
-        <Type role="meta" color="ink">stand-in for the sealed photo</Type>
-      </View>
+    <View
+      style={{
+        width, height, alignItems: 'center', justifyContent: 'center',
+        borderWidth: 1, borderColor: T.surface, borderStyle: 'dashed',
+      }}
+    >
+      <Type role="meta" color="surface" style={{ textAlign: 'center', opacity: 0.85 }}>
+        no photo was sealed with this one
+      </Type>
+      <Type role="meta" color="glassFog" style={{ textAlign: 'center', marginTop: 4, opacity: 0.85 }}>
+        frame it however you like
+      </Type>
     </View>
   );
 }

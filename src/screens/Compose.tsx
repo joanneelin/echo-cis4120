@@ -105,7 +105,14 @@ export function Compose({
         }}
       >
         {TRAY.map((t) => (
-          <TrayChip key={t.kind} kind={t.kind} label={t.label} onDrop={addItem} />
+          <TrayChip
+            key={t.kind}
+            kind={t.kind}
+            // Nothing to put down if no photo was taken.
+            label={t.kind === 'photo' && !photoUri ? 'no photo' : t.label}
+            disabled={t.kind === 'photo' && !photoUri}
+            onDrop={addItem}
+          />
         ))}
       </View>
 
@@ -163,13 +170,17 @@ export function Compose({
 /** A chip you drag out of the tray. A copy follows your finger, and where you
  *  let go is where the item lands. */
 function TrayChip({
-  kind, label, onDrop,
-}: { kind: ItemKind; label: string; onDrop: (k: ItemKind, x: number, y: number) => void }) {
+  kind, label, onDrop, disabled,
+}: {
+  kind: ItemKind; label: string; disabled?: boolean;
+  onDrop: (k: ItemKind, x: number, y: number) => void;
+}) {
   const dx = useSharedValue(0);
   const dy = useSharedValue(0);
   const dragging = useSharedValue(0);
 
   const pan = Gesture.Pan()
+    .enabled(!disabled)
     .onStart(() => { dragging.value = 1; })
     .onUpdate((e) => { dx.value = e.translationX; dy.value = e.translationY; })
     .onEnd((e) => {
@@ -195,11 +206,16 @@ function TrayChip({
           {
             marginRight: 10, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center',
             backgroundColor: T.surface, borderWidth: 1, borderColor: T.line,
+            opacity: disabled ? 0.4 : 1,
           },
           style,
         ]}
       >
-        <Icon name={kind === 'photo' ? 'camera' : kind === 'text' ? 'text' : kind === 'sticker' ? 'sticker' : 'plus'} size={18} color="glassEdge" />
+        <Icon
+          name={kind === 'photo' ? 'camera' : kind === 'text' ? 'text' : kind === 'sticker' ? 'sticker' : 'plus'}
+          size={18}
+          color={disabled ? 'line' : 'glassEdge'}
+        />
         <Type role="meta" color="inkMuted" style={{ marginTop: 4 }}>{label}</Type>
       </Animated.View>
     </GestureDetector>
@@ -244,6 +260,11 @@ function Placed({
   const long = Gesture.LongPress().minDuration(500).onStart(() => { runOnJS(onRemove)(item.id); });
   const tap = Gesture.Tap().onEnd(() => { if (item.kind === 'text') runOnJS(onEdit)(item); });
 
+  // Race, not Exclusive. Exclusive gave the long press priority, so the pan
+  // could not activate until the long press had failed: dragging an item did
+  // nothing for half a second and then jumped. Race lets whichever condition
+  // happens first win, which is movement for a drag and time for a hold.
+
   const style = useAnimatedStyle(() => ({
     transform: [
       { translateX: dx.value },
@@ -254,7 +275,7 @@ function Placed({
   }));
 
   return (
-    <GestureDetector gesture={Gesture.Exclusive(long, pan, tap)}>
+    <GestureDetector gesture={Gesture.Race(pan, long, tap)}>
       <Animated.View
         style={[
           { position: 'absolute', left: baseX, top: baseY, width: size.w, minHeight: size.h },

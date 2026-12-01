@@ -5,18 +5,23 @@ import { ItemBody, ITEM_SIZE } from '../components/CanvasItem';
 import { Bottle } from '../components/Bottle';
 import { Padlock, Heart, Doodle, Dog, Cat } from '../components/Icon';
 import { T, GUT } from '../theme';
-import { CONTENTS, YOU, THEM } from '../data/capsules';
+import { CONTENTS } from '../data/capsules';
 import type { Card, Layer } from '../data/useCapsule';
 
 /** What was sealed inside, now that the retake has opened it. The private
  *  cards arrive face down and turn over on a tap. Layers added on previous
  *  visits are loaded from the database, so they are still here next time. */
 export function Unlocked({
-  cards, layers, loading, onRefresh, onAddLayer,
+  cards, layers, loading, me, them, onRefresh, onAddLayer,
 }: {
   cards: Card[];
   layers: Layer[];
   loading: boolean;
+  /** Who is signed in on this device, and who the other card belongs to.
+   *  These were constants, so signing in as one account still labelled your
+   *  own writing with the other one's name. */
+  me: string;
+  them: string;
   onRefresh: () => void;
   onAddLayer: () => void;
 }) {
@@ -90,7 +95,7 @@ export function Unlocked({
                 </View>
               )}
               <Type role="meta" color="inkMuted" style={{ marginTop: 6 }}>
-                {l.mine ? YOU : THEM} · {new Date(l.createdAt).toLocaleDateString()}
+                {l.mine ? me : them} · {new Date(l.createdAt).toLocaleDateString()}
               </Type>
             </View>
           ))}
@@ -105,7 +110,7 @@ export function Unlocked({
 
       {cards.map((card) => {
         const open = turned[card.id];
-        const who = card.mine ? YOU : THEM;
+        const who = card.mine ? me : them;
         return (
           <Pressable
             key={card.id}
