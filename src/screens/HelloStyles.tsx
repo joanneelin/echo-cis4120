@@ -76,8 +76,8 @@ export function HelloStyles() {
           ['lock open', <Padlock key="b" width={30} shut={false} />],
           ['sticker', <Heart key="c" width={28} />],
           ['doodle', <Doodle key="d" width={48} height={30} />],
-          ['you', <Dog key="e" width={38} />],
-          ['Mia', <Cat key="f" width={38} />],
+          ['avatar, dog', <Dog key="e" width={38} />],
+          ['avatar, cat', <Cat key="f" width={38} />],
         ].map(([label, node], i) => (
           <View key={i} style={{ alignItems: 'center', marginRight: 16 }}>
             {node as React.ReactNode}

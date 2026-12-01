@@ -31,7 +31,15 @@ export function Approach({
   const { width } = useWindowDimensions();
 
   const atSpot = stage === 'atSpot';
-  const { themHere, everyoneHere, solo } = presence;
+  const { themHere, solo } = presence;
+
+  // Whether you are here is answered locally, by the distance this screen
+  // just measured, rather than by waiting for the write to come back. The
+  // database still decides what the capsule releases; this only decides what
+  // the screen says. They used to disagree for as long as the round trip
+  // took, so the title read "You are at home" while the ladder still had you
+  // somewhere else.
+  const everyoneHere = atSpot && (solo || themHere);
   const done = stepsUnlocked(stage, everyoneHere);
 
   // The fog is the only thing encoding the unlock state, so it moves only when

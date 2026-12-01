@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Pressable, Modal } from 'react-native';
 import { Type } from './Type';
 import { T, GUT } from '../theme';
@@ -35,6 +35,12 @@ export function DevControl({
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<Capsule>(near);
 
+  // Follow the capsule you have open. This was set once, on first render, so
+  // after opening a second capsule the presets still measured from the first
+  // one: choosing "5.2 km" put you 5.2 km from a capsule you were not looking
+  // at, and the one you were looking at then showed some unrelated distance.
+  useEffect(() => { setTarget(near); }, [near.id]);
+
   return (
     <>
       <Pressable
@@ -64,6 +70,9 @@ export function DevControl({
         <Pressable style={{ flex: 1, backgroundColor: '#1C232199' }} onPress={() => setOpen(false)} />
         <View style={{ backgroundColor: T.surface, padding: GUT, borderTopWidth: 1, borderTopColor: T.line }}>
           <Type role="head">Move yourself</Type>
+          <Type role="label" color="glassEdge" style={{ marginTop: 6 }}>
+            Distances below are from {target.short}
+          </Type>
           <Type role="meta" color="inkMuted" style={{ marginTop: 4, marginBottom: 12 }}>
             Stands you a chosen distance from a chosen capsule, instead of
             walking there. Everything else in the app then behaves exactly as
