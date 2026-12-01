@@ -26,6 +26,12 @@ export const TRAY: { kind: ItemKind; label: string }[] = [
   { kind: 'sticker', label: 'sticker' },
 ];
 
+/** The canvas is this many times as tall as it is wide, everywhere it is
+ *  drawn. Composing on one shape and replaying on another moved everything:
+ *  positions are fractions, so a different aspect ratio is a different
+ *  layout. */
+export const CANVAS_ASPECT = 1.08;
+
 export const ITEM_SIZE: Record<ItemKind, { w: number; h: number }> = {
   photo:   { w: 150, h: 110 },
   text:    { w: 190, h: 60 },

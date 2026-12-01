@@ -60,14 +60,14 @@ describe('every screen renders', () => {
     draw(withPosition(<Home capsules={[]} onOpen={noop} onCreate={noop} />)));
 
   it('approach, far away', () =>
-    draw(withPosition(<Approach capsule={DEMO_CAPSULE} presence={presence()} onBack={noop} onRetake={noop} />, 5000)));
+    draw(withPosition(<Approach capsule={DEMO_CAPSULE} presence={presence()} me="Joanne" onBack={noop} onRetake={noop} />, 5000)));
 
   it('approach on a capsule you sealed alone, which must not mention anyone else', () =>
     draw(withPosition(
       <Approach
         capsule={{ ...DEMO_CAPSULE, openSlot: true }}
         presence={presence({ youHere: true, themHere: false, solo: true, everyoneHere: true })}
-        onBack={noop} onRetake={noop}
+        me="Mia" onBack={noop} onRetake={noop}
       />, 8)));
 
   it('approach, at the spot with both present', () =>
@@ -75,7 +75,7 @@ describe('every screen renders', () => {
       <Approach
         capsule={DEMO_CAPSULE}
         presence={presence({ youHere: true, everyoneHere: true })}
-        onBack={noop} onRetake={noop}
+        me="Mia" onBack={noop} onRetake={noop}
       />, 8)));
 
   it('unlocked, with nothing added yet', () =>
@@ -98,6 +98,9 @@ describe('every screen renders', () => {
 
   it('seal, with items on the canvas', () =>
     draw(<SealCanvas items={ITEMS} retakeUri={null} addLayer={asyncNoop} onDone={noop} />));
+
+  it('seal on a capsule sealed alone, which must not say "you both"', () =>
+    draw(<SealCanvas items={ITEMS} retakeUri={null} solo addLayer={asyncNoop} onDone={noop} />));
 
   it('seal, with an empty canvas', () =>
     draw(<SealCanvas items={[]} retakeUri={null} addLayer={asyncNoop} onDone={noop} />));

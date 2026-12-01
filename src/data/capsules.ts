@@ -87,6 +87,7 @@ export const COPY = {
   sealMid: 'Keep pinching',
   lock: 'Snap the lock shut',
   sealed: 'Sealed. It stays here until you both come back',
+  sealedSolo: 'Sealed. It stays here until you come back',
   step1: 'Within 1 km',
   step1pay: 'You see it is there',
   step2: 'Both of you at the spot',

@@ -111,6 +111,7 @@ function Shell() {
           <Approach
             capsule={open}
             presence={presence}
+            me={whoAmI(auth.session)}
             onBack={() => setScreen('home')}
             onRetake={() => setScreen('retake')}
           />
@@ -144,8 +145,12 @@ function Shell() {
           <SealCanvas
             items={layerItems}
             retakeUri={retakeUri}
+            solo={presence.solo}
             addLayer={capsule.addLayer}
-            onDone={() => { setLayerItems([]); setScreen('unlocked'); }}
+            // Back to the map. Returning to the capsule put the "add a
+            // layer" button straight back in front of you, which read as a
+            // loop with no way out.
+            onDone={() => { setLayerItems([]); setRetakeUri(null); setScreen('home'); }}
           />
         )}
         {screen === 'create' && (

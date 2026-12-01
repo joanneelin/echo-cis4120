@@ -4,18 +4,18 @@ import { Type } from './Type';
 import { Padlock } from './Icon';
 import { T, GUT } from '../theme';
 
-const STEPS: [string, string][] = [
+const steps = (solo: boolean): [string, string][] => [
   ['Within 1 km', 'You see it is there'],
-  ['Both of you at the spot', 'The glass clears'],
+  [solo ? 'Standing at the spot' : 'Both of you at the spot', 'The glass clears'],
   ['Retake the photo', 'The lock opens'],
 ];
 
 /** The three unlock conditions, always visible. Locked states need no error
  *  message because the screen shows the condition rather than complaining. */
-export function StepLadder({ done }: { done: 0 | 1 | 2 | 3 }) {
+export function StepLadder({ done, solo }: { done: 0 | 1 | 2 | 3; solo?: boolean }) {
   return (
     <View style={{ marginHorizontal: GUT, backgroundColor: T.surface, borderWidth: 1, borderColor: T.line }}>
-      {STEPS.map(([label, payoff], i) => {
+      {steps(Boolean(solo)).map(([label, payoff], i) => {
         const isDone = i < done;
         return (
           <View

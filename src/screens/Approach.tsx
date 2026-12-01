@@ -7,7 +7,7 @@ import { MapCanvas, MapPin } from '../components/MapCanvas';
 import { AnimatedBottle } from '../components/Bottle';
 import { StepLadder, Presence, Absence } from '../components/StepLadder';
 import { Icon } from '../components/Icon';
-import { Capsule, YOU, THEM, COPY } from '../data/capsules';
+import { Capsule, COPY } from '../data/capsules';
 import { useDistanceTo } from '../location/useDistance';
 import { formatDistance, stepsUnlocked } from '../location/gate';
 import { Presence as PresenceState } from '../presence/usePresence';
@@ -15,10 +15,13 @@ import { Presence as PresenceState } from '../presence/usePresence';
 /** Walking in, arriving, and the glass clearing. One screen rather than
  *  several, because these are the same layout with different conditions met. */
 export function Approach({
-  capsule, presence, onBack, onRetake,
+  capsule, presence, me, onBack, onRetake,
 }: {
   capsule: Capsule;
   presence: PresenceState;
+  /** Who is signed in on this device. It used to be a constant, so the tick
+   *  claimed the other account was standing there. */
+  me: string;
   onBack: () => void;
   onRetake: () => void;
 }) {
@@ -70,8 +73,8 @@ export function Approach({
 
         <View style={{ paddingHorizontal: GUT, marginTop: 22, marginBottom: 18 }}>
           {atSpot
-            ? <Presence label={`${YOU} is here`} />
-            : <Absence label={`${YOU} is ${formatDistance(distanceM)} away`} />}
+            ? <Presence label={`${me} is here`} />
+            : <Absence label={`${me} is ${formatDistance(distanceM)} away`} />}
           {/* Nothing about anyone else on a capsule that is only yours. It
               used to show an absence row saying she had sealed a card in it,
               which was untrue of a capsule sealed alone. */}
@@ -84,7 +87,7 @@ export function Approach({
           )}
         </View>
 
-        <StepLadder done={done} />
+        <StepLadder done={done} solo={solo} />
 
         <View style={{ padding: GUT }}>
           {everyoneHere ? (

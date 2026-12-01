@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, ScrollView, Pressable, Image, ActivityIndicator, RefreshControl } from 'react-native';
 import { Type, s } from '../components/Type';
-import { ItemBody, ITEM_SIZE } from '../components/CanvasItem';
+import { ItemBody, ITEM_SIZE, CANVAS_ASPECT } from '../components/CanvasItem';
 import { Bottle } from '../components/Bottle';
 import { Padlock, Heart, Doodle, Dog, Cat } from '../components/Icon';
 import { T, GUT } from '../theme';
@@ -69,7 +69,10 @@ export function Unlocked({
               {l.items.length > 0 ? (
                 <View
                   onLayout={(e) => setCardW((w) => ({ ...w, [l.id]: e.nativeEvent.layout.width }))}
-                  style={{ height: 300, backgroundColor: T.surface, borderWidth: 1, borderColor: T.line }}
+                  style={{
+                    aspectRatio: 1 / CANVAS_ASPECT,
+                    backgroundColor: T.surface, borderWidth: 1, borderColor: T.line,
+                  }}
                 >
                   {l.items.map((it) => (
                     <View
@@ -77,7 +80,7 @@ export function Unlocked({
                       style={{
                         position: 'absolute',
                         left: it.x * ((cardW[l.id] ?? 320) - 24) + 12,
-                        top: it.y * (300 - 24) + 12,
+                        top: it.y * ((cardW[l.id] ?? 320) * CANVAS_ASPECT - 24) + 12,
                         width: ITEM_SIZE[it.kind].w,
                         minHeight: ITEM_SIZE[it.kind].h,
                       }}

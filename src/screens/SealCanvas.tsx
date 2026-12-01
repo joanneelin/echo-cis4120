@@ -10,7 +10,7 @@ import { Bottle } from '../components/Bottle';
 import { Padlock } from '../components/Icon';
 import { T, GUT } from '../theme';
 import { COPY } from '../data/capsules';
-import { Item, ItemBody, ITEM_SIZE } from '../components/CanvasItem';
+import { Item, ItemBody, ITEM_SIZE, CANVAS_ASPECT } from '../components/CanvasItem';
 
 /** Write a layer, then pinch and drag it into the bottle to seal it.
  *
@@ -30,29 +30,36 @@ const COMMIT_RADIUS = 110;
  *  impossible with a mouse and undiscoverable with one. */
 const SHRINK_FROM = 420;
 const MIN_AUTO_SCALE = 0.3;
-const CANVAS_H = 320;
+
 
 type Phase = 'aim' | 'sealing' | 'sealed';
 
 export function SealCanvas({
-  items, retakeUri, onDone, addLayer,
+  items, retakeUri, solo, onDone, addLayer,
 }: {
   items: Item[];
   retakeUri: string | null;
+  /** Nobody else is on this capsule, so it cannot say "you both". */
+  solo?: boolean;
   onDone: () => void;
   addLayer: (i: { items: Item[]; photoUri: string | null }) => Promise<boolean>;
 }) {
-  const { width, height } = useWindowDimensions();
+  const sealedLine = solo ? COPY.sealedSolo : COPY.sealed;
+  const { width } = useWindowDimensions();
   const [phase, setPhase] = useState<Phase>('aim');
   const [cork, setCork] = useState<'out' | 'hover' | 'in'>('out');
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const canvasW = width - GUT * 2;
+  const CANVAS_H = Math.round(canvasW * CANVAS_ASPECT);
   const canvasTop = 60;
   const bottleW = 104;
-  const bottleH = Math.round((bottleW * 190) / 120);
-  const bottleTop = height - bottleH - 170;
-  const targetY = bottleTop + bottleH * 0.5 - (canvasTop + CANVAS_H / 2);
+
+  // Measured rather than computed. The bottle and the hint used to be placed
+  // with magic offsets from the window height, which overlapped as soon as
+  // the window was short.
+  const [bottleY, setBottleY] = useState(420);
+  const targetY = bottleY - (canvasTop + CANVAS_H / 2);
 
   const pinch = useSharedValue(1);     // what two fingers asked for
   const savedPinch = useSharedValue(1);
@@ -171,8 +178,8 @@ export function SealCanvas({
               key={it.id}
               style={{
                 position: 'absolute',
-                left: it.x * (canvasW - 32) + 16,
-                top: it.y * (CANVAS_H - 32) + 16,
+                left: it.x * (canvasW - 24) + 12,
+                top: it.y * (CANVAS_H - 24) + 12,
                 width: ITEM_SIZE[it.kind].w,
                 minHeight: ITEM_SIZE[it.kind].h,
               }}
@@ -183,38 +190,43 @@ export function SealCanvas({
         </Animated.View>
       </GestureDetector>
 
-      <Animated.View
-        style={[
-          { position: 'absolute', left: 0, right: 0, top: bottleTop, alignItems: 'center' },
-          targetStyle,
-        ]}
-      >
-        <Bottle width={bottleW} fog={phase === 'sealed' ? 1 : 0.1} cork={cork} contents={phase !== 'aim'} />
-      </Animated.View>
+      {/* The bottle and whatever is being said about it sit in normal flow at
+          the bottom, so they cannot land on top of each other. */}
+      <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: 28 }} pointerEvents="box-none">
+        <Animated.View
+          style={[{ alignItems: 'center' }, targetStyle]}
+          onLayout={(e) => {
+            const { y, height: h } = e.nativeEvent.layout;
+            setBottleY(y + h / 2);
+          }}
+        >
+          <Bottle width={bottleW} fog={phase === 'sealed' ? 1 : 0.1} cork={cork} contents={phase !== 'aim'} />
+        </Animated.View>
 
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 36, alignItems: 'center', paddingHorizontal: GUT }}>
-        {phase === 'sealed' ? (
-          <>
-            <Padlock width={26} shut />
-            <Type role="label" style={{ marginTop: 10, textAlign: 'center' }}>{COPY.sealed}</Type>
-            {saveError && <Type role="meta" color="wax" style={{ marginTop: 6, textAlign: 'center' }}>{saveError}</Type>}
-            <Pressable onPress={onDone} style={{ marginTop: 18, paddingVertical: 14, paddingHorizontal: 34, backgroundColor: T.wax }}>
-              <Type role="label" color="surface">Done</Type>
-            </Pressable>
-          </>
-        ) : phase === 'sealing' ? (
-          <>
-            <ActivityIndicator color={T.glassEdge} />
-            <Type role="label" color="glassEdge" style={{ marginTop: 8 }}>{COPY.lock}</Type>
-          </>
-        ) : (
-          <Animated.View style={hintStyle}>
-            <Type role="label" color="inkMuted" style={{ textAlign: 'center' }}>{COPY.sealTarget}</Type>
-            <Type role="meta" color="inkMuted" style={{ textAlign: 'center', marginTop: 4 }}>
-              Drag it down onto the bottle. It shrinks as it gets close
-            </Type>
-          </Animated.View>
-        )}
+        <View style={{ alignItems: 'center', paddingHorizontal: GUT, marginTop: 22, minHeight: 112 }}>
+          {phase === 'sealed' ? (
+            <>
+              <Padlock width={26} shut />
+              <Type role="label" style={{ marginTop: 10, textAlign: 'center' }}>{sealedLine}</Type>
+              {saveError && <Type role="meta" color="wax" style={{ marginTop: 6, textAlign: 'center' }}>{saveError}</Type>}
+              <Pressable onPress={onDone} style={{ marginTop: 18, paddingVertical: 14, paddingHorizontal: 34, backgroundColor: T.wax }}>
+                <Type role="label" color="surface">Done</Type>
+              </Pressable>
+            </>
+          ) : phase === 'sealing' ? (
+            <>
+              <ActivityIndicator color={T.glassEdge} />
+              <Type role="label" color="glassEdge" style={{ marginTop: 8 }}>{COPY.lock}</Type>
+            </>
+          ) : (
+            <Animated.View style={hintStyle}>
+              <Type role="label" color="inkMuted" style={{ textAlign: 'center' }}>{COPY.sealTarget}</Type>
+              <Type role="meta" color="inkMuted" style={{ textAlign: 'center', marginTop: 4 }}>
+                Drag it down onto the bottle. It shrinks as it gets close
+              </Type>
+            </Animated.View>
+          )}
+        </View>
       </View>
     </View>
   );

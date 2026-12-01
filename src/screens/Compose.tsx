@@ -9,7 +9,7 @@ import Animated, { useSharedValue, useAnimatedStyle, runOnJS, withTiming } from 
 import { Type } from '../components/Type';
 import { Icon } from '../components/Icon';
 import { T, GUT, ROLES } from '../theme';
-import { Item, ItemKind, ItemBody, ITEM_SIZE, TRAY } from '../components/CanvasItem';
+import { Item, ItemKind, ItemBody, ITEM_SIZE, TRAY, CANVAS_ASPECT } from '../components/CanvasItem';
 
 /** Building a layer by putting things on a canvas.
  *
@@ -27,7 +27,7 @@ export function Compose({
 }) {
   const { width } = useWindowDimensions();
   const canvasW = width - GUT * 2;
-  const canvasH = 380;
+  const canvasH = Math.round(canvasW * CANVAS_ASPECT);
   const canvasTop = 112;
 
   const [items, setItems] = useState<Item[]>([]);
