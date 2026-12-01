@@ -113,6 +113,7 @@ function Shell() {
             capsule={open}
             presence={presence}
             me={whoAmI(auth.session)}
+            them={whoElse(auth.session)}
             onBack={() => setScreen('home')}
             onRetake={() => setScreen('retake')}
           />

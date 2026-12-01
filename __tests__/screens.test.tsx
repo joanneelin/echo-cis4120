@@ -70,14 +70,14 @@ describe('every screen renders', () => {
     draw(withPosition(<Home capsules={[]} me="Joanne" onOpen={noop} onCreate={noop} />)));
 
   it('approach, far away', () =>
-    draw(withPosition(<Approach capsule={DEMO_CAPSULE} presence={presence()} me="Joanne" onBack={noop} onRetake={noop} />, 5000)));
+    draw(withPosition(<Approach capsule={DEMO_CAPSULE} presence={presence()} me="Joanne" them="Mia" onBack={noop} onRetake={noop} />, 5000)));
 
   it('approach on a capsule you sealed alone, which must not mention anyone else', () =>
     draw(withPosition(
       <Approach
         capsule={{ ...DEMO_CAPSULE, openSlot: true }}
         presence={presence({ youHere: true, themHere: false, solo: true, everyoneHere: true })}
-        me="Mia" onBack={noop} onRetake={noop}
+        me="Mia" them="Joanne" onBack={noop} onRetake={noop}
       />, 8)));
 
   it('approach, at the spot with both present', () =>
@@ -85,8 +85,24 @@ describe('every screen renders', () => {
       <Approach
         capsule={DEMO_CAPSULE}
         presence={presence({ youHere: true, everyoneHere: true })}
-        me="Mia" onBack={noop} onRetake={noop}
+        me="Mia" them="Joanne" onBack={noop} onRetake={noop}
       />, 8)));
+
+  it('approach names the other account, not a fixed person', () => {
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(withPosition(
+        <Approach
+          capsule={DEMO_CAPSULE}
+          presence={presence({ themHere: false, solo: false })}
+          me="Mia" them="Joanne" onBack={noop} onRetake={noop}
+        />, 1200) as React.ReactElement);
+    });
+    const text = textOf(tree!.toJSON());
+    expect(text).toContain('Joanne sealed a card');
+    expect(text).not.toContain('Mia sealed a card');
+    act(() => tree!.unmount());
+  });
 
   it('unlocked, with nothing added yet', () =>
     draw(<Unlocked capsuleId="prairie" cards={[]} layers={[]} loading={false} me="Joanne" them="Mia" onRefresh={noop} onAddLayer={noop} />));

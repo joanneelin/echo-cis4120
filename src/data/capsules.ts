@@ -100,7 +100,7 @@ export const COPY = {
   retake: 'Line it up with the old one',
   slotOpen: 'Just yours, and one slot still open',
   slotClosed: 'Just yours. Closed off',
-  themHere: `${THEM} is here`,
-  themWaiting: `${THEM} is already there, waiting`,
-  alsoSealed: `${THEM} sealed a card in here too`,
+  themHere: (them: string) => `${them} is here`,
+  themWaiting: (them: string) => `${them} is already there, waiting`,
+  alsoSealed: (them: string) => `${them} sealed a card in here too`,
 };

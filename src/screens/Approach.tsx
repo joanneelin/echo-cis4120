@@ -15,13 +15,15 @@ import { Presence as PresenceState } from '../presence/usePresence';
 /** Walking in, arriving, and the glass clearing. One screen rather than
  *  several, because these are the same layout with different conditions met. */
 export function Approach({
-  capsule, presence, me, onBack, onRetake,
+  capsule, presence, me, them, onBack, onRetake,
 }: {
   capsule: Capsule;
   presence: PresenceState;
-  /** Who is signed in on this device. It used to be a constant, so the tick
-   *  claimed the other account was standing there. */
+  /** Who is signed in on this device, and who the other card belongs to.
+   *  Both used to be constants, so the screen named fixed people whoever was
+   *  actually signed in. */
   me: string;
+  them: string;
   onBack: () => void;
   onRetake: () => void;
 }) {
@@ -81,9 +83,9 @@ export function Approach({
           {solo ? (
             <Presence label={capsule.openSlot ? COPY.slotOpen : COPY.slotClosed} />
           ) : themHere ? (
-            <Presence label={atSpot ? COPY.themHere : COPY.themWaiting} />
+            <Presence label={atSpot ? COPY.themHere(them) : COPY.themWaiting(them)} />
           ) : (
-            <Absence label={COPY.alsoSealed} />
+            <Absence label={COPY.alsoSealed(them)} />
           )}
         </View>
 

@@ -78,11 +78,11 @@ export function Compose({
     setBusy(true);
     setPickError(null);
     try {
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        setPickError('Echo needs access to your photos to put one on the canvas');
-        return;
-      }
+      // Asked for, but not treated as a gate. In a browser there is nothing
+      // to grant, and a permission call that answers oddly there would
+      // silently stop the picker from ever opening.
+      try { await ImagePicker.requestMediaLibraryPermissionsAsync(); } catch {}
+
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         quality: 0.7,
