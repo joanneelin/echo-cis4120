@@ -30,28 +30,36 @@ export function DevControl({ capsules, near }: { capsules: Capsule[]; near: Caps
     <>
       <Pressable
         onPress={() => setOpen(true)}
-        style={{
-          flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-          paddingHorizontal: GUT, paddingVertical: 8,
-          backgroundColor: T.ink,
-        }}
+        style={{ paddingHorizontal: GUT, paddingVertical: 7, backgroundColor: T.ink }}
       >
-        <Type role="meta" color="surface">
-          {mode === 'gps' ? 'GPS' : 'by hand'}  {formatDistance(distanceM)} from {near.short}  {stage}
-        </Type>
-        <Type role="meta" color="glassFog">
-          {mode === 'gps' && accuracyM != null ? `±${Math.round(accuracyM)} m` : 'tap to change'}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Type role="meta" color="glassFog">
+            {mode === 'gps' ? 'WHERE YOU ARE, FROM GPS' : 'WHERE YOU ARE, SET BY HAND'}
+          </Type>
+          <Type role="meta" color="glassFog">
+            {mode === 'gps' && accuracyM != null ? `accurate to ${Math.round(accuracyM)} m` : 'tap to move'}
+          </Type>
+        </View>
+        <Type role="label" color="surface" style={{ marginTop: 2 }}>
+          {formatDistance(distanceM)} from {near.short}
+          <Type role="meta" color="glassFog">
+            {'   '}
+            {stage === 'sealed' ? 'too far, still sealed'
+              : stage === 'inReach' ? 'in reach'
+              : 'at the spot'}
+          </Type>
         </Type>
       </Pressable>
 
       <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: '#1C232199' }} onPress={() => setOpen(false)} />
         <View style={{ backgroundColor: T.surface, padding: GUT, borderTopWidth: 1, borderTopColor: T.line }}>
-          <Type role="head">Where you are standing</Type>
+          <Type role="head">Move yourself</Type>
           <Type role="meta" color="inkMuted" style={{ marginTop: 4, marginBottom: 12 }}>
-            Puts you a chosen distance from a chosen capsule. Every other
-            distance in the app is then worked out from that, the same way it
-            would be from a real fix.
+            Stands you a chosen distance from a chosen capsule, instead of
+            walking there. Everything else in the app then behaves exactly as
+            it would from a real fix. This strip is for demonstrating indoors;
+            it is not part of the app.
           </Type>
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 14 }}>
