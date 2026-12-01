@@ -1,0 +1,121 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { supabase } from '../supabase/client';
+
+/** A capsule's contents as they actually are right now, rather than as they
+ *  were seeded. Everything added on a return visit lands here and comes back
+ *  after a restart. */
+export type Layer = {
+  id: string;
+  note: string | null;
+  photoPath: string | null;
+  photoUrl: string | null;
+  createdAt: string;
+  mine: boolean;
+};
+
+export type Card = { id: string; authorId: string; body: string; mine: boolean };
+
+export type CapsuleState = {
+  isOpen: boolean;
+  cards: Card[];
+  layers: Layer[];
+  loading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+  addLayer: (input: { note: string; photoUri: string | null }) => Promise<boolean>;
+};
+
+export function useCapsule(capsuleId: string, session: Session | null, atSpot: boolean): CapsuleState {
+  const [isOpen, setIsOpen] = useState(false);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [layers, setLayers] = useState<Layer[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const myId = session?.user?.id ?? null;
+  const live = Boolean(supabase && session);
+
+  const refresh = useCallback(async () => {
+    if (!live || !supabase || !myId) return;
+    setLoading(true);
+    setError(null);
+
+    const openRes = await supabase.rpc('capsule_is_open', { cid: capsuleId });
+    const open = Boolean(openRes.data);
+    setIsOpen(open);
+
+    // Both of these are gated by policy, so a sealed capsule simply returns
+    // less. The app does not filter anything.
+    const cardRes = await supabase.from('sealed_cards').select('id, author_id, body').eq('capsule_id', capsuleId);
+    const layerRes = await supabase
+      .from('layers')
+      .select('id, note, photo_path, created_at, author_id')
+      .eq('capsule_id', capsuleId)
+      .order('created_at', { ascending: true });
+
+    if (cardRes.error) setError(cardRes.error.message);
+
+    setCards((cardRes.data ?? []).map((r) => ({
+      id: r.id, authorId: r.author_id, body: r.body, mine: r.author_id === myId,
+    })));
+
+    // The bucket is private, so each photo needs a short-lived signed URL.
+    const rows = layerRes.data ?? [];
+    const signed = await Promise.all(rows.map(async (r) => {
+      let url: string | null = null;
+      if (r.photo_path) {
+        const s = await supabase!.storage.from('layers').createSignedUrl(r.photo_path, 3600);
+        url = s.data?.signedUrl ?? null;
+      }
+      return {
+        id: r.id, note: r.note, photoPath: r.photo_path, photoUrl: url,
+        createdAt: r.created_at, mine: r.author_id === myId,
+      };
+    }));
+    setLayers(signed);
+    setLoading(false);
+  }, [live, myId, capsuleId]);
+
+  // Re-read whenever arriving or leaving changes what we are allowed to see.
+  useEffect(() => { void refresh(); }, [refresh, atSpot]);
+
+  const addLayer = useCallback(
+    async ({ note, photoUri }: { note: string; photoUri: string | null }) => {
+      if (!live || !supabase || !myId) return false;
+      setError(null);
+      let photoPath: string | null = null;
+
+      if (photoUri) {
+        try {
+          const res = await fetch(photoUri);
+          const bytes = await res.arrayBuffer();
+          photoPath = `${capsuleId}/${myId}/${Date.now()}.jpg`;
+          const up = await supabase.storage
+            .from('layers')
+            .upload(photoPath, bytes, { contentType: 'image/jpeg', upsert: false });
+          if (up.error) {
+            setError(`photo upload failed: ${up.error.message}`);
+            photoPath = null;
+          }
+        } catch (e) {
+          setError(`photo read failed: ${(e as Error).message}`);
+        }
+      }
+
+      const ins = await supabase.from('layers').insert({
+        capsule_id: capsuleId,
+        author_id: myId,
+        note: note.trim() || null,
+        photo_path: photoPath,
+      });
+      if (ins.error) { setError(ins.error.message); return false; }
+
+      await refresh();
+      return true;
+    },
+    [live, myId, capsuleId, refresh],
+  );
+
+  return { isOpen, cards, layers, loading, error, refresh, addLayer };
+}

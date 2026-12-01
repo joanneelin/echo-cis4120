@@ -1,18 +1,32 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, Image } from 'react-native';
+import { View, ScrollView, Pressable, Image, ActivityIndicator, RefreshControl } from 'react-native';
 import { Type, s } from '../components/Type';
 import { Bottle } from '../components/Bottle';
 import { Padlock, Heart, Doodle, Dog, Cat } from '../components/Icon';
 import { T, GUT } from '../theme';
 import { CONTENTS, YOU, THEM } from '../data/capsules';
+import type { Card, Layer } from '../data/useCapsule';
 
-/** What was sealed inside, now that the retake has opened it. The two private
- *  cards arrive face down and turn over on a tap. */
-export function Unlocked({ retakeUri, onAddLayer }: { retakeUri: string | null; onAddLayer: () => void }) {
-  const [turned, setTurned] = useState<Record<number, boolean>>({});
+/** What was sealed inside, now that the retake has opened it. The private
+ *  cards arrive face down and turn over on a tap. Layers added on previous
+ *  visits are loaded from the database, so they are still here next time. */
+export function Unlocked({
+  cards, layers, loading, onRefresh, onAddLayer,
+}: {
+  cards: Card[];
+  layers: Layer[];
+  loading: boolean;
+  onRefresh: () => void;
+  onAddLayer: () => void;
+}) {
+  const [turned, setTurned] = useState<Record<string, boolean>>({});
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={{ padding: GUT, paddingBottom: 40 }}>
+    <ScrollView
+      style={s.screen}
+      contentContainerStyle={{ padding: GUT, paddingBottom: 40 }}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={onRefresh} tintColor={T.glassEdge} />}
+    >
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Bottle width={44} fog={0} cork="out" />
         <View style={{ marginLeft: 12, flex: 1 }}>
@@ -24,40 +38,50 @@ export function Unlocked({ retakeUri, onAddLayer }: { retakeUri: string | null; 
 
       <View style={{ marginTop: 20, backgroundColor: T.surface, borderWidth: 1, borderColor: T.line, padding: 18 }}>
         <Type role="display">{CONTENTS.title}</Type>
-
-        {retakeUri && (
-          <Image
-            source={{ uri: retakeUri }}
-            style={{ width: '100%', height: 200, marginTop: 14, backgroundColor: T.sand }}
-            resizeMode="cover"
-          />
-        )}
-        {retakeUri && (
-          <Type role="meta" color="inkMuted" style={{ marginTop: 6 }}>
-            the layer you just added
-          </Type>
-        )}
-
         {CONTENTS.hand.map((line, i) => (
-          <Type key={i} role="hand" color="ink" style={{ marginTop: 12 }}>{line}</Type>
+          <Type key={i} role="hand" style={{ marginTop: 12 }}>{line}</Type>
         ))}
-
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
           <Doodle width={100} height={50} color="glassEdge" />
           <View style={{ marginLeft: 16 }}><Heart width={26} /></View>
         </View>
       </View>
 
+      {layers.length > 0 && (
+        <>
+          <Type role="meta" color="inkMuted" style={{ marginTop: 26, marginBottom: 10 }}>
+            LAYERS ADDED SINCE  ({layers.length})
+          </Type>
+          {layers.map((l) => (
+            <View
+              key={l.id}
+              style={{ marginBottom: 10, backgroundColor: T.surface, borderWidth: 1, borderColor: T.line, padding: 14 }}
+            >
+              {l.photoUrl && (
+                <Image source={{ uri: l.photoUrl }} style={{ width: '100%', height: 180, backgroundColor: T.sand }} resizeMode="cover" />
+              )}
+              {l.note && <Type role="hand" style={{ marginTop: l.photoUrl ? 12 : 0 }}>{l.note}</Type>}
+              <Type role="meta" color="inkMuted" style={{ marginTop: 8 }}>
+                {l.mine ? YOU : THEM} · {new Date(l.createdAt).toLocaleDateString()}
+              </Type>
+            </View>
+          ))}
+        </>
+      )}
+
       <Type role="meta" color="inkMuted" style={{ marginTop: 26, marginBottom: 10 }}>
         SEALED UNTIL NOW
       </Type>
 
-      {CONTENTS.private.map((card, i) => {
-        const open = turned[i];
+      {loading && cards.length === 0 && <ActivityIndicator color={T.glassEdge} />}
+
+      {cards.map((card) => {
+        const open = turned[card.id];
+        const who = card.mine ? YOU : THEM;
         return (
           <Pressable
-            key={i}
-            onPress={() => setTurned((t) => ({ ...t, [i]: true }))}
+            key={card.id}
+            onPress={() => setTurned((t) => ({ ...t, [card.id]: true }))}
             style={{
               marginBottom: 10, padding: 16,
               backgroundColor: open ? T.surface : T.sand,
@@ -65,17 +89,15 @@ export function Unlocked({ retakeUri, onAddLayer }: { retakeUri: string | null; 
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {card.from === YOU ? <Dog width={26} /> : <Cat width={26} />}
-              <Type role="label" style={{ marginLeft: 8 }}>{card.from}</Type>
+              {card.mine ? <Dog width={26} /> : <Cat width={26} />}
+              <Type role="label" style={{ marginLeft: 8 }}>{who}</Type>
               <View style={{ flex: 1 }} />
-              <Type role="meta" color="inkMuted">{card.sealed}</Type>
+              <Type role="meta" color="inkMuted">sealed in May</Type>
             </View>
             {open ? (
-              <Type role="hand" style={{ marginTop: 10 }}>{card.text}</Type>
+              <Type role="hand" style={{ marginTop: 10 }}>{card.body}</Type>
             ) : (
-              <Type role="meta" color="inkMuted" style={{ marginTop: 10 }}>
-                face down. tap to turn it over
-              </Type>
+              <Type role="meta" color="inkMuted" style={{ marginTop: 10 }}>face down. tap to turn it over</Type>
             )}
           </Pressable>
         );
@@ -87,9 +109,6 @@ export function Unlocked({ retakeUri, onAddLayer }: { retakeUri: string | null; 
       >
         <Type role="label" color="surface">Add a new layer, and reseal it</Type>
       </Pressable>
-      <Type role="meta" color="inkMuted" style={{ textAlign: 'center', marginTop: 8 }}>
-        It goes back to {THEM} and the place, sealed again
-      </Type>
     </ScrollView>
   );
 }

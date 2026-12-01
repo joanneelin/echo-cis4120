@@ -54,20 +54,28 @@ await setAtSpot('mia@echo.test', false);
   ok('both accounts can sign in with the publishable key');
 
   const { data: open } = await c.rpc('capsule_is_open', { cid: CAPSULE });
-  assert.strictEqual(open, false, 'capsule must be sealed with nobody at the spot');
+  assert.strictEqual(open, false, 'must be sealed with nobody at the spot');
   ok('capsule_is_open is false while nobody is at the spot');
 
   const { data: cards, error } = await c.from('sealed_cards').select('*').eq('capsule_id', CAPSULE);
   assert.ok(!error, error?.message);
   assert.strictEqual(cards!.length, 1, `sealed: expected only my own card, got ${cards!.length}`);
   ok('sealed: the response contains one card, mine, and not the other');
-
-  const { data: presence } = await c.from('presence').select('user_id, at_spot').eq('capsule_id', CAPSULE);
-  assert.strictEqual(presence!.length, 2, 'both members should have a presence row');
-  ok('both presence rows are readable by a member');
 }
 
-// The security property: a phone cannot say the other person is here.
+// The rule is per person: the other account standing there does nothing for me.
+await setAtSpot('mia@echo.test', true);
+{
+  const { c } = await as('joanne@echo.test');
+  const { data: open } = await c.rpc('capsule_is_open', { cid: CAPSULE });
+  assert.strictEqual(open, false, 'someone else being there must not open it for me');
+  const { data: cards } = await c.from('sealed_cards').select('*').eq('capsule_id', CAPSULE);
+  assert.strictEqual(cards!.length, 1, 'and must not release the other card');
+  ok('the other account arriving does not open it for me');
+}
+await setAtSpot('mia@echo.test', false);
+
+// A client still cannot speak for anyone but itself.
 {
   const { c } = await as('joanne@echo.test');
   const mia = await as('mia@echo.test');
@@ -75,71 +83,34 @@ await setAtSpot('mia@echo.test', false);
     { capsule_id: CAPSULE, user_id: mia.uid, at_spot: true },
     { onConflict: 'capsule_id,user_id' },
   );
-  assert.ok(error, 'Joanne was able to write Mia\'s presence row, which the policy must forbid');
-  ok('one phone cannot write the other person\'s presence row');
+  assert.ok(error, 'one account was able to write the other\'s presence row');
+  ok('one client cannot write another account\'s presence row');
 }
 
-// Now both arrive, which is the unlock condition.
+// Arriving opens it.
 await setAtSpot('joanne@echo.test', true);
-await setAtSpot('mia@echo.test', true);
-
 {
   const { c } = await as('joanne@echo.test');
   const { data: open } = await c.rpc('capsule_is_open', { cid: CAPSULE });
-  assert.strictEqual(open, true, 'capsule should open with both at the spot');
-  ok('capsule_is_open flips to true once both are at the spot');
+  assert.strictEqual(open, true, 'standing at the spot should open it');
+  ok('capsule_is_open flips to true once I am at the spot');
 
   const { data: cards } = await c.from('sealed_cards').select('*').eq('capsule_id', CAPSULE);
   assert.strictEqual(cards!.length, 2, `open: expected both cards, got ${cards!.length}`);
-  ok('open: the other person\'s card is now in the response');
+  ok('open: the other card is now in the response');
+
+  const { error: layerErr } = await c.from('layers').select('id').eq('capsule_id', CAPSULE);
+  assert.ok(!layerErr, `layers table unreadable: ${layerErr?.message}. Has migration-002 been run?`);
+  ok('layers are readable once the capsule is open');
 }
 
-// Put it back so the demo starts sealed.
+// Walking away reseals it.
 await setAtSpot('joanne@echo.test', false);
-await setAtSpot('mia@echo.test', false);
-
 {
   const { c } = await as('joanne@echo.test');
   const { data: cards } = await c.from('sealed_cards').select('*').eq('capsule_id', CAPSULE);
   assert.strictEqual(cards!.length, 1, 'leaving the spot must reseal it');
   ok('walking away reseals it, and the card stops being delivered');
 }
-
-// The arrival has to reach the other client on its own, within a couple of
-// seconds. This catches Realtime not being enabled on the table, which fails
-// silently and otherwise only shows up with two phones in the room.
-{
-  const { c: joanne } = await as('joanne@echo.test');
-
-  const latency = await new Promise<number>((resolve, reject) => {
-    let t0 = 0;
-    const timer = setTimeout(
-      () => reject(new Error(
-        'no realtime event within 8s. Is presence in the supabase_realtime ' +
-        'publication? See the last block of schema.sql',
-      )),
-      8000,
-    );
-
-    const channel = joanne
-      .channel('test:presence')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'presence', filter: `capsule_id=eq.${CAPSULE}` },
-        () => { clearTimeout(timer); joanne.removeChannel(channel); resolve(Date.now() - t0); },
-      )
-      .subscribe((status) => {
-        if (status !== 'SUBSCRIBED') return;
-        t0 = Date.now();
-        // The second account arrives, from its own session.
-        setAtSpot('mia@echo.test', true).catch(reject);
-      });
-  });
-
-  assert.ok(latency < 4000, `realtime took ${latency}ms, too slow to feel automatic`);
-  ok(`the other phone's arrival lands in ${latency}ms, with nothing tapped`);
-}
-
-await setAtSpot('mia@echo.test', false);
 
 console.log(`\n${n} checks passed. Project left sealed.\n`);

@@ -24,18 +24,16 @@ export function Approach({
 }) {
   const { distanceM, stage } = usePosition();
   const { width } = useWindowDimensions();
-  const { themHere, told, tellThem } = presence;
 
   const atSpot = stage === 'atSpot';
-  const bothHere = atSpot && themHere;
-  const done = stepsUnlocked(stage, themHere);
+  const done = stepsUnlocked(stage);
 
   // The fog is the only thing encoding the unlock state, so it moves only when
   // both people are actually at the spot, and it eases rather than stepping.
   const fog = useSharedValue(1);
   useEffect(() => {
-    fog.value = withTiming(bothHere ? 0 : 1, { duration: 1600, easing: Easing.inOut(Easing.quad) });
-  }, [bothHere, fog]);
+    fog.value = withTiming(atSpot ? 0 : 1, { duration: 1600, easing: Easing.inOut(Easing.quad) });
+  }, [atSpot, fog]);
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={{ paddingBottom: 30 }}>
@@ -70,35 +68,29 @@ export function Approach({
         </View>
 
         <View style={{ paddingHorizontal: GUT, marginTop: 22, marginBottom: 18 }}>
-          {atSpot ? <Presence label={`${YOU} is here`} /> : <Absence label={`${YOU} is ${formatDistance(distanceM)} away`} />}
-          {themHere
-            ? <Presence label={`${THEM} is here`} />
-            : <Absence label={told ? COPY.onWay : COPY.notHereYet} />}
+          {atSpot
+            ? <Presence label={`${YOU} is here`} />
+            : <Absence label={`${YOU} is ${formatDistance(distanceM)} away`} />}
+          {atSpot
+            ? <Presence label={COPY.alsoSealed} />
+            : <Absence label={COPY.stillSealed} />}
         </View>
 
         <StepLadder done={done} />
 
         <View style={{ padding: GUT }}>
-          {bothHere ? (
+          {atSpot ? (
             <Pressable
               onPress={onRetake}
               style={{ paddingVertical: 15, backgroundColor: T.wax, alignItems: 'center' }}
             >
               <Type role="label" color="surface">Recreate the moment</Type>
             </Pressable>
-          ) : atSpot && !told ? (
-            <Pressable
-              onPress={tellThem}
-              style={{
-                paddingVertical: 15, alignItems: 'center',
-                backgroundColor: T.surface, borderWidth: 1.5, borderColor: T.glassEdge,
-              }}
-            >
-              <Type role="label" color="glassEdge">{COPY.tellThem}</Type>
-            </Pressable>
           ) : (
             <Type role="meta" color="inkMuted" style={{ textAlign: 'center' }}>
-              {atSpot ? COPY.told : 'Keep walking. The glass clears when you are both here'}
+              {stage === 'inReach'
+                ? 'Keep walking. The glass clears when you are standing there'
+                : 'Too far away. This one opens where it was sealed'}
             </Type>
           )}
         </View>

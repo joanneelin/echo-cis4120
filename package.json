@@ -36,7 +36,8 @@
     "web": "expo start --web",
     "test": "node --experimental-strip-types src/location/gate.test.mts",
     "typecheck": "tsc --noEmit",
-    "test:db": "node --experimental-strip-types src/supabase/integration.test.mts"
+    "test:db": "node --experimental-strip-types src/supabase/integration.test.mts",
+    "test:create": "node --experimental-strip-types src/supabase/create.test.mts"
   },
   "private": true
 }

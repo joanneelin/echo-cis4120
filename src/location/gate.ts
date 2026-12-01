@@ -52,8 +52,8 @@ export function formatDistance(distanceM: number): string {
 
 /** How many of the three ladder steps are unlocked. Step 3 needs the retake,
  *  so proximity alone never unlocks it. */
-export function stepsUnlocked(stage: Stage, bothPresent: boolean): 0 | 1 | 2 {
+export function stepsUnlocked(stage: Stage): 0 | 1 | 2 {
   if (stage === 'sealed') return 0;
   if (stage === 'inReach') return 1;
-  return bothPresent ? 2 : 1;
+  return 2;
 }

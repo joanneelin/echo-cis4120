@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, ActivityIndicator, ScrollView } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -16,14 +16,21 @@ import { Retake } from './src/screens/Retake';
 import { Unlocked } from './src/screens/Unlocked';
 import { SealCanvas } from './src/screens/SealCanvas';
 import { SealProof } from './src/screens/SealProof';
+import { CreateCapsule } from './src/screens/CreateCapsule';
 import { PositionProvider, usePosition } from './src/location/PositionProvider';
 import { DevControl } from './src/components/DevControl';
 import { usePresence } from './src/presence/usePresence';
+import { useCapsule } from './src/data/useCapsule';
+import { useCapsuleList } from './src/data/useCapsuleList';
+import { createCapsule } from './src/supabase/createCapsule';
 import { useAuth, whoAmI, DEMO_ACCOUNTS } from './src/supabase/auth';
-import { DEMO_CAPSULE, THEM } from './src/data/capsules';
+import { DEMO_CAPSULE } from './src/data/capsules';
 
-type ScreenName = 'home' | 'approach' | 'retake' | 'unlocked' | 'seal' | 'proof' | 'styles';
-const SCREENS: ScreenName[] = ['home', 'approach', 'retake', 'unlocked', 'seal', 'proof', 'styles'];
+/** The flow is a sequence, not a menu. Each screen is reached only from the
+ *  one before it, so the prototype cannot be walked into a state the real app
+ *  could never produce. The style guide and the proof screen sit outside it,
+ *  because neither is part of the story. */
+type Screen = 'home' | 'approach' | 'retake' | 'unlocked' | 'seal' | 'create' | 'styles' | 'proof';
 
 export default function App() {
   const [loaded] = useFonts({
@@ -51,21 +58,43 @@ export default function App() {
 }
 
 function Shell() {
-  const [screen, setScreen] = useState<ScreenName>('home');
+  const [screen, setScreen] = useState<Screen>('home');
   const [retakeUri, setRetakeUri] = useState<string | null>(null);
   const auth = useAuth();
   const { stage } = usePosition();
   const presence = usePresence(DEMO_CAPSULE.id, auth.session);
+  const capsule = useCapsule(DEMO_CAPSULE.id, auth.session, presence.youHere);
+  const list = useCapsuleList(auth.session, presence.youHere);
 
   // Presence follows the proximity gate rather than a tap: arriving somewhere
   // is the event, so nobody has to tell the app they got there.
   const { setAtSpot } = presence;
   useEffect(() => { setAtSpot(stage === 'atSpot'); }, [stage, setAtSpot]);
 
+  // Walking away closes the capsule again, so the screens that only exist
+  // while it is open cannot be left on screen after it reseals.
+  useEffect(() => {
+    if (stage !== 'atSpot' && (screen === 'retake' || screen === 'unlocked' || screen === 'seal')) {
+      setScreen('approach');
+    }
+  }, [stage, screen]);
+
+  const onCreated = useCallback(
+    (input: { place: string; note: string; photoUri: string | null; openSlot: boolean }) =>
+      createCapsule(auth.session, input),
+    [auth.session],
+  );
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: T.paper }}>
       <View style={{ flex: 1 }}>
-        {screen === 'home' && <Home onOpen={() => setScreen('approach')} />}
+        {screen === 'home' && (
+          <Home
+            capsules={list.capsules}
+            onOpen={() => setScreen('approach')}
+            onCreate={() => setScreen('create')}
+          />
+        )}
         {screen === 'approach' && (
           <Approach
             capsule={DEMO_CAPSULE}
@@ -80,33 +109,61 @@ function Shell() {
             onCaptured={(uri) => { setRetakeUri(uri); setScreen('unlocked'); }}
           />
         )}
-        {screen === 'unlocked' && <Unlocked retakeUri={retakeUri} onAddLayer={() => setScreen('seal')} />}
-        {screen === 'seal' && <SealCanvas onDone={() => setScreen('home')} />}
-        {screen === 'proof' && <SealProof session={auth.session} />}
+        {screen === 'unlocked' && (
+          <Unlocked
+            cards={capsule.cards}
+            layers={capsule.layers}
+            loading={capsule.loading}
+            onRefresh={capsule.refresh}
+            onAddLayer={() => setScreen('seal')}
+          />
+        )}
+        {screen === 'seal' && (
+          <SealCanvas
+            retakeUri={retakeUri}
+            addLayer={capsule.addLayer}
+            onDone={() => { setRetakeUri(null); setScreen('unlocked'); }}
+          />
+        )}
+        {screen === 'create' && (
+          <CreateCapsule
+            onCancel={() => { void list.refresh(); setScreen('home'); }}
+            onCreated={onCreated}
+          />
+        )}
         {screen === 'styles' && <HelloStyles />}
+        {screen === 'proof' && <SealProof session={auth.session} />}
       </View>
 
-      <AccountBar auth={auth} presence={presence} />
+      <AccountBar auth={auth} backend={presence.backend} />
       <DevControl />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}
-        style={{ flexGrow: 0, borderTopWidth: 1, borderTopColor: T.line, backgroundColor: T.surface }}>
-        {SCREENS.map((n) => (
-          <Pressable key={n} onPress={() => setScreen(n)} style={{ paddingVertical: 10, paddingHorizontal: 13 }}>
-            <Type role="meta" color={screen === n ? 'glassEdge' : 'inkMuted'}>{n}</Type>
-          </Pressable>
-        ))}
-      </ScrollView>
+      <Reference screen={screen} onPick={setScreen} />
     </SafeAreaView>
   );
 }
 
-/** Which of the two seeded accounts this phone is signed in as. */
-function AccountBar({
-  auth, presence,
-}: { auth: ReturnType<typeof useAuth>; presence: ReturnType<typeof usePresence> }) {
-  const me = whoAmI(auth.session);
-  const local = presence.backend === 'local';
+/** Two screens that are not part of the story: the style guide and the panel
+ *  that shows what the database actually returned. Kept out of the flow. */
+function Reference({ screen, onPick }: { screen: Screen; onPick: (s: Screen) => void }) {
+  const inFlow = !['styles', 'proof'].includes(screen);
+  return (
+    <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: T.line, backgroundColor: T.surface }}>
+      {(['styles', 'proof'] as const).map((n) => (
+        <Pressable key={n} onPress={() => onPick(n)} style={{ paddingVertical: 10, paddingHorizontal: 14 }}>
+          <Type role="meta" color={screen === n ? 'glassEdge' : 'inkMuted'}>{n}</Type>
+        </Pressable>
+      ))}
+      <View style={{ flex: 1 }} />
+      {!inFlow && (
+        <Pressable onPress={() => onPick('home')} style={{ paddingVertical: 10, paddingHorizontal: 14 }}>
+          <Type role="meta" color="wax">back to the app</Type>
+        </Pressable>
+      )}
+    </View>
+  );
+}
 
+function AccountBar({ auth, backend }: { auth: ReturnType<typeof useAuth>; backend: 'supabase' | 'local' }) {
   return (
     <View
       style={{
@@ -116,10 +173,9 @@ function AccountBar({
       }}
     >
       <Type role="meta" color="inkMuted">
-        {local ? 'no backend, running locally' : `signed in as ${me}`}
+        {backend === 'local' ? 'no backend, nothing will be saved' : `signed in as ${whoAmI(auth.session)}`}
       </Type>
       <View style={{ flex: 1 }} />
-
       {auth.session ? (
         <Pressable onPress={auth.signOut} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
           <Type role="meta" color="wax">sign out</Type>
@@ -131,18 +187,7 @@ function AccountBar({
           </Pressable>
         ))
       )}
-
-      {/* Local mode only. With a backend the policy forbids writing another
-          user's presence row, so this button would not work. */}
-      {local && !presence.themHere && (
-        <Pressable onPress={presence.themArriveLocally} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-          <Type role="meta" color="wax">{THEM} arrives</Type>
-        </Pressable>
-      )}
-
-      {auth.error && (
-        <Type role="meta" color="wax" style={{ width: '100%', marginTop: 4 }}>{auth.error}</Type>
-      )}
+      {auth.error && <Type role="meta" color="wax" style={{ width: '100%', marginTop: 4 }}>{auth.error}</Type>}
     </View>
   );
 }

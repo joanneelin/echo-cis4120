@@ -2,88 +2,60 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase/client';
 
-/** Who is at the spot right now, for a given capsule.
+/** Whether you are at the spot for a given capsule.
  *
- *  Two implementations behind one shape, the same way the position source
- *  works. With no Supabase project configured it runs locally so the app still
- *  runs; with one, presence is rows in Postgres and the other phone's arrival
- *  comes over a Realtime channel.
- *
- *  Note what is deliberately absent: a way to set the other person's presence.
- *  The row-level security policy lets a client write only its own row, so one
- *  phone cannot claim the other has arrived. */
+ *  Presence is written to Postgres when a backend is configured, because the
+ *  unlock rule is evaluated there and not here. It is read back after each
+ *  write rather than subscribed to: a capsule opens on your own arrival, so
+ *  there is no second client whose changes we would need to hear about. */
 export type Presence = {
   youHere: boolean;
-  themHere: boolean;
   told: boolean;
   backend: 'supabase' | 'local';
+  pending: boolean;
   /** Driven by the proximity gate, not by a tap. */
   setAtSpot: (atSpot: boolean) => void;
   tellThem: () => void;
-  /** Local mode only. With a backend, the second phone writes its own row. */
-  themArriveLocally: () => void;
 };
 
 export function usePresence(capsuleId: string, session: Session | null): Presence {
   const [youHere, setYouHere] = useState(false);
-  const [themHere, setThemHere] = useState(false);
   const [told, setTold] = useState(false);
+  const [pending, setPending] = useState(false);
 
   const live = Boolean(supabase && session);
   const myId = session?.user?.id ?? null;
   const lastWritten = useRef<boolean | null>(null);
 
-  // Read the current rows, then follow them. The filter keeps us to one
-  // capsule, so a phone is not woken by traffic on capsules it is not at.
+  // Read the current row once on sign-in, so arriving, backgrounding the app
+  // and coming back does not silently forget that you are here.
   useEffect(() => {
-    if (!live || !supabase || !myId) return;
+    if (!live || !supabase || !myId) { lastWritten.current = null; return; }
     let cancelled = false;
-
-    const apply = (rows: { user_id: string; at_spot: boolean }[]) => {
-      if (cancelled) return;
-      setYouHere(rows.some((r) => r.user_id === myId && r.at_spot));
-      setThemHere(rows.some((r) => r.user_id !== myId && r.at_spot));
-    };
-
     supabase
       .from('presence')
-      .select('user_id, at_spot')
+      .select('at_spot')
       .eq('capsule_id', capsuleId)
-      .then(({ data }) => apply(data ?? []));
-
-    const channel = supabase
-      .channel(`presence:${capsuleId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'presence', filter: `capsule_id=eq.${capsuleId}` },
-        () => {
-          // Re-read rather than patching from the payload: the row we get is
-          // one row, and what the screen needs is the state of all of them.
-          supabase!
-            .from('presence')
-            .select('user_id, at_spot')
-            .eq('capsule_id', capsuleId)
-            .then(({ data }) => apply(data ?? []));
-        },
-      )
-      .subscribe();
-
-    return () => {
-      cancelled = true;
-      supabase!.removeChannel(channel);
-    };
+      .eq('user_id', myId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        setYouHere(Boolean(data.at_spot));
+        lastWritten.current = Boolean(data.at_spot);
+      });
+    return () => { cancelled = true; };
   }, [live, myId, capsuleId]);
 
-  /** Called by the gate, so arriving is not a tap. */
   const setAtSpot = useCallback(
     (atSpot: boolean) => {
       if (!live || !supabase || !myId) {
         setYouHere(atSpot);
-        if (!atSpot) { setThemHere(false); setTold(false); }
+        if (!atSpot) setTold(false);
         return;
       }
-      if (lastWritten.current === atSpot) return;   // do not rewrite the same row
+      if (lastWritten.current === atSpot) return;
       lastWritten.current = atSpot;
+      setPending(true);
       supabase
         .from('presence')
         .upsert(
@@ -91,10 +63,14 @@ export function usePresence(capsuleId: string, session: Session | null): Presenc
           { onConflict: 'capsule_id,user_id' },
         )
         .then(({ error }) => {
+          setPending(false);
           if (error) {
             lastWritten.current = null;
             console.warn('presence write failed:', error.message);
+            return;
           }
+          setYouHere(atSpot);
+          if (!atSpot) setTold(false);
         });
     },
     [live, myId, capsuleId],
@@ -102,11 +78,10 @@ export function usePresence(capsuleId: string, session: Session | null): Presenc
 
   return {
     youHere,
-    themHere,
     told,
     backend: live ? 'supabase' : 'local',
+    pending,
     setAtSpot,
     tellThem: useCallback(() => setTold(true), []),
-    themArriveLocally: useCallback(() => { if (!live) setThemHere(true); }, [live]),
   };
 }

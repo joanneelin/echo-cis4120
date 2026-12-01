@@ -1,0 +1,51 @@
+import type { Session } from '@supabase/supabase-js';
+import { supabase } from './client';
+
+/** Seals a new capsule where you are standing: the capsule row, your
+ *  membership, your presence row and the card that stays sealed. */
+export async function createCapsule(
+  session: Session | null,
+  input: { place: string; note: string; photoUri: string | null; openSlot: boolean },
+): Promise<boolean> {
+  if (!supabase || !session) return false;
+  const uid = session.user.id;
+  const id = `c_${Date.now().toString(36)}`;
+
+  // A year out, matching the backstop the other capsules use.
+  const backstop = new Date();
+  backstop.setFullYear(backstop.getFullYear() + 1);
+
+  const cap = await supabase.from('capsules').insert({
+    id,
+    place: input.place,
+    lat: 0,
+    lng: 0,
+    backstop: backstop.toISOString().slice(0, 10),
+    created_by: uid,
+  });
+  if (cap.error) { console.warn('capsule insert:', cap.error.message); return false; }
+
+  const mem = await supabase.from('capsule_members').insert({ capsule_id: id, user_id: uid });
+  if (mem.error) { console.warn('member insert:', mem.error.message); return false; }
+
+  await supabase.from('presence').insert({ capsule_id: id, user_id: uid, at_spot: false });
+
+  const card = await supabase.from('sealed_cards').insert({
+    capsule_id: id, author_id: uid, body: input.note,
+  });
+  if (card.error) { console.warn('card insert:', card.error.message); return false; }
+
+  if (input.photoUri) {
+    try {
+      const res = await fetch(input.photoUri);
+      const bytes = await res.arrayBuffer();
+      await supabase.storage
+        .from('layers')
+        .upload(`${id}/${uid}/original.jpg`, bytes, { contentType: 'image/jpeg' });
+    } catch (e) {
+      console.warn('photo upload:', (e as Error).message);
+    }
+  }
+
+  return true;
+}

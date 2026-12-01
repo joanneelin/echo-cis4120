@@ -12,7 +12,9 @@ Ten minutes, once. Needed for presence and for the sealed cards.
 ## 2. Create the tables and the security rules
 
 1. Left sidebar, **SQL Editor**, then **New query**
-2. Paste the whole of `src/supabase/schema.sql` and press **Run**
+2. Paste the whole of `src/supabase/schema.sql` and press **Run**, then do the
+   same for `migration-002.sql`, `migration-003.sql` and `migration-004.sql`,
+   in that order. All four are re-runnable
 3. It should say Success. If it complains that a policy already exists, the file
    has been run before and that is fine
 

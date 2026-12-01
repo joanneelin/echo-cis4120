@@ -6,7 +6,7 @@ import { T, GUT } from '../theme';
 
 const STEPS: [string, string][] = [
   ['Within 1 km', 'You see it is there'],
-  ['Both of you at the spot', 'The glass clears'],
+  ['Standing at the spot', 'The glass clears'],
   ['Retake the photo', 'The lock opens'],
 ];
 

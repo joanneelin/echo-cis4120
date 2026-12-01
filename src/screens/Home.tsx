@@ -4,19 +4,27 @@ import { Type, s } from '../components/Type';
 import { T, GUT, TOP } from '../theme';
 import { MapCanvas, MapPin } from '../components/MapCanvas';
 import { Dog, Icon } from '../components/Icon';
-import { CAPSULES, YOU, Capsule } from '../data/capsules';
+import { YOU, Capsule } from '../data/capsules';
 import { usePosition } from '../location/PositionProvider';
 import { formatDistance } from '../location/gate';
 
 /** The map and the capsule list. The nearest capsule is its own card above the
  *  list rather than a row in it, so the one thing worth acting on does not
  *  carry the same weight as the sealed ones. */
-export function Home({ onOpen }: { onOpen: (c: Capsule) => void }) {
+export function Home({
+  capsules, onOpen, onCreate,
+}: {
+  capsules: Capsule[];
+  onOpen: (c: Capsule) => void;
+  onCreate: () => void;
+}) {
   const { distanceM, stage } = usePosition();
   const { width } = useWindowDimensions();
-  const nearest = CAPSULES[0];
-  const rest = CAPSULES.slice(1);
+  const nearest = capsules[0];
+  const rest = capsules.slice(1);
   const inReach = stage !== 'sealed';
+
+  if (!nearest) return null;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={{ paddingBottom: 30 }}>
@@ -38,7 +46,7 @@ export function Home({ onOpen }: { onOpen: (c: Capsule) => void }) {
           <View style={{ marginLeft: 10 }}>
             <Type role="label">{YOU}</Type>
             <Type role="meta" color="inkMuted">
-              {CAPSULES.length} capsules, {inReach ? '1 in reach' : 'none in reach'}
+              {capsules.length} capsules, {inReach ? '1 in reach' : 'none in reach'}
             </Type>
           </View>
         </View>
@@ -86,6 +94,7 @@ export function Home({ onOpen }: { onOpen: (c: Capsule) => void }) {
       ))}
 
       <Pressable
+        onPress={onCreate}
         style={{
           marginHorizontal: GUT, marginTop: 20, paddingVertical: 15,
           backgroundColor: T.wax, alignItems: 'center',
