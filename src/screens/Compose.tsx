@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   View, Pressable, TextInput, Modal, useWindowDimensions,
-  KeyboardAvoidingView, Platform, ActivityIndicator,
+  KeyboardAvoidingView, Platform,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -160,9 +160,13 @@ export function Compose({
             tapOnly={t.kind === 'photo' && !photoUri}
             onDrop={addItem}
             onTap={() => {
-              if (t.kind === 'photo' && !photoUri) void pickPhoto(0.5, 0.42);
+              if (t.kind === 'photo' && !photoUri) pickPhoto(0.5, 0.42);
               else place(t.kind, 0.42, 0.42, t.kind === 'photo' ? photoUri ?? undefined : undefined);
             }}
+            // On the web the chip carries a real file input, so the dialog is
+            // opened by the browser's own click on it rather than by anything
+            // this code dispatches.
+            onFile={(uri) => place('photo', 0.5, 0.42, uri)}
           />
         ))}
       </View>
@@ -224,14 +228,36 @@ export function Compose({
 /** A chip you drag out of the tray. A copy follows your finger, and where you
  *  let go is where the item lands. */
 function TrayChip({
-  kind, label, onDrop, onTap, disabled, tapOnly,
+  kind, label, onDrop, onTap, onFile, disabled, tapOnly,
 }: {
   kind: ItemKind; label: string; disabled?: boolean;
   /** Cannot be dragged, only pressed. See the note at the call site. */
   tapOnly?: boolean;
   onDrop: (k: ItemKind, x: number, y: number) => void;
   onTap: () => void;
+  onFile?: (uri: string) => void;
 }) {
+  // A real <input type="file"> laid over the chip, on the web only.
+  //
+  // Every indirection between the user's click and the dialog is a way for
+  // the browser to refuse it, and asking a library to dispatch a synthetic
+  // click is the biggest one. Here the click the user makes lands on the
+  // input itself, which is what a file dialog is allowed to open from.
+  const webFileInput = Platform.OS === 'web' && tapOnly && onFile
+    ? React.createElement('input', {
+        type: 'file',
+        accept: 'image/*',
+        onChange: (e: { target: { files?: FileList | null; value: string } }) => {
+          const file = e.target.files?.[0];
+          if (file) onFile(URL.createObjectURL(file));
+          e.target.value = '';
+        },
+        style: {
+          position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+          opacity: 0, cursor: 'pointer',
+        },
+      })
+    : null;
   const dx = useSharedValue(0);
   const dy = useSharedValue(0);
   const dragging = useSharedValue(0);
@@ -275,6 +301,7 @@ function TrayChip({
           color={disabled ? 'line' : 'glassEdge'}
         />
         <Type role="meta" color="inkMuted" style={{ marginTop: 4 }}>{label}</Type>
+        {webFileInput}
       </AnimatedPressable>
   );
 
