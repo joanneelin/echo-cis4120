@@ -19,14 +19,15 @@ import { Compose } from './src/screens/Compose';
 import type { Item } from './src/components/CanvasItem';
 import { SealProof } from './src/screens/SealProof';
 import { CreateCapsule } from './src/screens/CreateCapsule';
-import { PositionProvider, usePosition } from './src/location/PositionProvider';
+import { PositionProvider } from './src/location/PositionProvider';
+import { useDistanceTo } from './src/location/useDistance';
 import { DevControl } from './src/components/DevControl';
 import { usePresence } from './src/presence/usePresence';
 import { useCapsule } from './src/data/useCapsule';
 import { useCapsuleList } from './src/data/useCapsuleList';
 import { createCapsule } from './src/supabase/createCapsule';
 import { useAuth, whoAmI, DEMO_ACCOUNTS } from './src/supabase/auth';
-import { DEMO_CAPSULE } from './src/data/capsules';
+import { DEMO_CAPSULE, Capsule } from './src/data/capsules';
 
 /** The flow is a sequence, not a menu. Each screen is reached only from the
  *  one before it, so the prototype cannot be walked into a state the real app
@@ -51,7 +52,7 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <PositionProvider capsule={DEMO_CAPSULE.coord} initialMode="manual" initialDistanceM={1200}>
+        <PositionProvider initialNear={DEMO_CAPSULE.coord} initialMode="manual" initialDistanceM={1200}>
           <Shell />
         </PositionProvider>
       </SafeAreaProvider>
@@ -64,9 +65,14 @@ function Shell() {
   const [retakeUri, setRetakeUri] = useState<string | null>(null);
   const [layerItems, setLayerItems] = useState<Item[]>([]);
   const auth = useAuth();
-  const { stage } = usePosition();
-  const presence = usePresence(DEMO_CAPSULE.id, auth.session);
-  const capsule = useCapsule(DEMO_CAPSULE.id, auth.session, presence.everyoneHere);
+
+  // Which capsule is being opened. It used to be hardcoded, so tapping any row
+  // on the home screen opened the same one.
+  const [open, setOpen] = useState<Capsule>(DEMO_CAPSULE);
+
+  const { stage } = useDistanceTo(open.coord);
+  const presence = usePresence(open.id, auth.session);
+  const capsule = useCapsule(open.id, auth.session, presence.everyoneHere);
   const list = useCapsuleList(auth.session, presence.everyoneHere);
 
   // Presence follows the proximity gate rather than a tap: arriving somewhere
@@ -83,9 +89,12 @@ function Shell() {
   }, [stage, screen]);
 
   const onCreated = useCallback(
-    (input: { place: string; note: string; photoUri: string | null; openSlot: boolean }) =>
-      createCapsule(auth.session, input),
-    [auth.session],
+    async (input: Parameters<typeof createCapsule>[1]) => {
+      const ok = await createCapsule(auth.session, input);
+      if (ok) await list.refresh();
+      return ok;
+    },
+    [auth.session, list],
   );
 
   return (
@@ -94,13 +103,13 @@ function Shell() {
         {screen === 'home' && (
           <Home
             capsules={list.capsules}
-            onOpen={() => setScreen('approach')}
+            onOpen={(c) => { setOpen(c); setScreen('approach'); }}
             onCreate={() => setScreen('create')}
           />
         )}
         {screen === 'approach' && (
           <Approach
-            capsule={DEMO_CAPSULE}
+            capsule={open}
             presence={presence}
             onBack={() => setScreen('home')}
             onRetake={() => setScreen('retake')}
@@ -147,7 +156,7 @@ function Shell() {
       </View>
 
       <AccountBar auth={auth} backend={presence.backend} />
-      <DevControl />
+      <DevControl capsules={list.capsules} near={open} />
       <Reference screen={screen} onPick={setScreen} />
     </SafeAreaView>
   );

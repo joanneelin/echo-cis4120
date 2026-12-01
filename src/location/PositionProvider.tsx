@@ -1,28 +1,29 @@
-import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import * as Location from 'expo-location';
-import { Coord, Stage, haversineMetres, nextStage } from './gate';
+import { Coord, offsetNorth } from './gate';
 
-/** Where the distance to a capsule comes from.
+/** Where the device is. One coordinate, published once, and every screen works
+ *  out its own distance from it.
  *
- *  'gps'    reads the phone's real position with expo-location.
- *  'manual' takes the distance from a control set by hand.
+ *  It used to publish the distance to a single hardcoded capsule, which meant
+ *  the app could not compare two capsules at all: whichever was first in the
+ *  list was called the nearest, whatever the coordinates said.
  *
- *  Everything downstream of the `distanceM` this publishes is identical in both
- *  modes, so swapping the source changes nothing about how the app behaves.
- *  Manual is the default because GPS cannot resolve room-scale distance
- *  indoors, where it falls back to wifi positioning and tens of metres. */
+ *  'gps'    reads the real position with expo-location.
+ *  'manual' places the device a chosen distance from a chosen point, which is
+ *           how the three stages get demonstrated indoors, where GPS falls
+ *           back to wifi positioning and tens of metres of error. */
 export type Mode = 'gps' | 'manual';
 export type Permission = 'unknown' | 'granted' | 'denied';
 
 type Value = {
-  capsule: Coord;
-  distanceM: number;
+  position: Coord;
   accuracyM: number | null;
-  stage: Stage;
   mode: Mode;
   permission: Permission;
   setMode: (m: Mode) => void;
-  setManualDistance: (m: number) => void;
+  /** Stand the device this many metres from a point. Switches to manual. */
+  setManualNear: (target: Coord, metres: number) => void;
 };
 
 const Ctx = createContext<Value | null>(null);
@@ -34,38 +35,25 @@ export function usePosition(): Value {
 }
 
 export function PositionProvider({
-  capsule,
-  children,
-  initialMode = 'manual',
-  initialDistanceM = 1200,
+  children, initialNear, initialDistanceM = 1200, initialMode = 'manual',
 }: {
-  capsule: Coord;
   children: React.ReactNode;
-  initialMode?: Mode;
+  /** Where the manual position starts out, usually the demo capsule. */
+  initialNear: Coord;
   initialDistanceM?: number;
+  initialMode?: Mode;
 }) {
   const [mode, setMode] = useState<Mode>(initialMode);
-  const [distanceM, setDistanceM] = useState(initialDistanceM);
+  const [position, setPosition] = useState<Coord>(() => offsetNorth(initialNear, initialDistanceM));
   const [accuracyM, setAccuracyM] = useState<number | null>(null);
   const [permission, setPermission] = useState<Permission>('unknown');
-  const [stage, setStage] = useState<Stage>(() => nextStage(null, initialDistanceM));
 
-  // The stage is computed with hysteresis, so it needs the stage it is leaving.
-  const prevStage = useRef<Stage | null>(null);
-  useEffect(() => {
-    const s = nextStage(prevStage.current, distanceM);
-    prevStage.current = s;
-    setStage(s);
-  }, [distanceM]);
-
-  const setManualDistance = useCallback((m: number) => {
+  const setManualNear = useCallback((target: Coord, metres: number) => {
     setMode('manual');
     setAccuracyM(null);
-    setDistanceM(Math.max(0, m));
+    setPosition(offsetNorth(target, metres));
   }, []);
 
-  // Only subscribes while mode is 'gps', so nothing waits on a fix it does not
-  // need.
   useEffect(() => {
     if (mode !== 'gps') return;
     let sub: Location.LocationSubscription | null = null;
@@ -74,31 +62,22 @@ export function PositionProvider({
     (async () => {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (cancelled) return;
-      if (status !== 'granted') {
-        setPermission('denied');
-        setMode('manual');
-        return;
-      }
+      if (status !== 'granted') { setPermission('denied'); setMode('manual'); return; }
       setPermission('granted');
       sub = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 1, timeInterval: 1000 },
         (pos) => {
-          setDistanceM(haversineMetres({ lat: pos.coords.latitude, lng: pos.coords.longitude }, capsule));
+          setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude });
           setAccuracyM(pos.coords.accuracy ?? null);
         },
       );
     })();
 
-    return () => {
-      cancelled = true;
-      sub?.remove();
-    };
-  }, [mode, capsule]);
+    return () => { cancelled = true; sub?.remove(); };
+  }, [mode]);
 
   return (
-    <Ctx.Provider
-      value={{ capsule, distanceM, accuracyM, stage, mode, permission, setMode, setManualDistance }}
-    >
+    <Ctx.Provider value={{ position, accuracyM, mode, permission, setMode, setManualNear }}>
       {children}
     </Ctx.Provider>
   );

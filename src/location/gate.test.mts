@@ -3,7 +3,7 @@
 // Run it after any change to the gate. These are the numbers we demo.
 import assert from 'node:assert';
 import {
-  haversineMetres, stageFor, nextStage, formatDistance, stepsUnlocked,
+  haversineMetres, stageFor, nextStage, formatDistance, stepsUnlocked, offsetNorth,
 } from './gate.ts';
 
 let n = 0;
@@ -60,6 +60,31 @@ ok('step 2 needs everyone there, not just you arriving', () => {
   assert.strictEqual(stepsUnlocked('inReach', true), 1);
   assert.strictEqual(stepsUnlocked('atSpot', false), 1, 'alone at the spot must not clear the glass');
   assert.strictEqual(stepsUnlocked('atSpot', true), 2);
+});
+
+ok('offsetNorth lands exactly the distance it says', () => {
+  for (const m of [8, 40, 240, 1200, 5200]) {
+    const there = offsetNorth(spot, m);
+    const back = haversineMetres(spot, there);
+    assert.ok(Math.abs(back - m) < 0.5, `asked for ${m} m, got ${back}`);
+  }
+});
+
+ok('the nearest capsule is the nearest one, not the first one', () => {
+  // The bug this replaces: whichever capsule came back first was called the
+  // closest, whatever the coordinates said.
+  const here = offsetNorth(spot, 5);                       // standing at a new capsule
+  const capsules = [
+    { id: 'prairie', coord: spot },                        // first in the list
+    { id: 'home', coord: offsetNorth(spot, 4) },           // but this one is closer
+  ];
+  const sorted = capsules
+    .map((c) => ({ ...c, d: haversineMetres(here, c.coord) }))
+    .sort((a, b) => a.d - b.d);
+  assert.strictEqual(sorted[0].id, 'home');
+  assert.ok(sorted[0].d < 2, `expected to be on top of it, got ${sorted[0].d} m`);
+  assert.strictEqual(stageFor(sorted[0].d), 'atSpot');
+  assert.strictEqual(stageFor(sorted[1].d), 'atSpot');
 });
 
 console.log(`\n${n} checks passed`);

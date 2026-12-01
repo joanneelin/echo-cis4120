@@ -22,7 +22,10 @@ export function CreateCapsule({
   onCancel, onCreated,
 }: {
   onCancel: () => void;
-  onCreated: (input: { place: string; note: string; photoUri: string | null; openSlot: boolean }) => Promise<boolean>;
+  onCreated: (input: {
+    place: string; note: string; photoUri: string | null; openSlot: boolean;
+    coord: { lat: number; lng: number };
+  }) => Promise<boolean>;
 }) {
   const [step, setStep] = useState<Step>('place');
   const [place, setPlace] = useState('');
@@ -31,11 +34,11 @@ export function CreateCapsule({
   const [openSlot, setOpenSlot] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { width } = useWindowDimensions();
-  const { capsule } = usePosition();
+  const { position, mode } = usePosition();
   const cam = React.useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
 
-  const coords = `${capsule.lat.toFixed(4)}, ${capsule.lng.toFixed(4)}`;
+  const coords = `${position.lat.toFixed(5)}, ${position.lng.toFixed(5)}`;
 
   // ------------------------------------------------------------------ place
   if (step === 'place') {
@@ -67,7 +70,9 @@ export function CreateCapsule({
               style={[ROLES.display, { color: T.ink, marginTop: 6, paddingVertical: 4 }]}
             />
             <View style={{ height: 1, backgroundColor: T.line, marginBottom: 12 }} />
-            <Type role="meta" color="inkMuted">{coords}</Type>
+            <Type role="meta" color="inkMuted">
+              {coords}{mode === 'manual' ? '  (set by hand)' : ''}
+            </Type>
             <Type role="body" color="inkMuted" style={{ marginTop: 16 }}>
               Echo pins it to this exact spot. The place is the lock, so this is
               where it opens.
@@ -194,7 +199,9 @@ export function CreateCapsule({
             onPress={async () => {
               setStep('sealing');
               setError(null);
-              const ok = await onCreated({ place: place.trim(), note: note.trim(), photoUri, openSlot });
+              const ok = await onCreated({
+                place: place.trim(), note: note.trim(), photoUri, openSlot, coord: position,
+              });
               if (ok) setStep('done');
               else { setError('Could not seal that. Check the connection and try again.'); setStep('card'); }
             }}

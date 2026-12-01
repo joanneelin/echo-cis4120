@@ -6,7 +6,8 @@ import { MapCanvas, MapPin } from '../components/MapCanvas';
 import { Dog, Icon } from '../components/Icon';
 import { Bottle } from '../components/Bottle';
 import { YOU, Capsule } from '../data/capsules';
-import { usePosition } from '../location/PositionProvider';
+import { useByDistance } from '../location/useDistance';
+import { stageFor } from '../location/gate';
 import { formatDistance } from '../location/gate';
 
 /** The map and the capsule list. The nearest capsule is its own card above the
@@ -19,11 +20,13 @@ export function Home({
   onOpen: (c: Capsule) => void;
   onCreate: () => void;
 }) {
-  const { distanceM, stage } = usePosition();
   const { width } = useWindowDimensions();
-  const nearest = capsules[0];
-  const rest = capsules.slice(1);
-  const inReach = stage !== 'sealed';
+  // Sorted by actual distance, so the card above the list is the capsule that
+  // is really closest rather than whichever row came back first.
+  const sorted = useByDistance(capsules);
+  const nearest = sorted[0];
+  const rest = sorted.slice(1);
+  const inReach = nearest ? stageFor(nearest.distanceM) !== 'sealed' : false;
 
   // Nothing sealed yet. Reachable on a fresh account, and the only screen
   // with no content of its own, so it has to say something rather than
@@ -90,7 +93,7 @@ export function Home({
         <Type role="display">{nearest.short}</Type>
         <Type role="meta" color="inkMuted" style={{ marginTop: 2 }}>{nearest.place}</Type>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 12 }}>
-          <Type role="big" color={inReach ? 'wax' : 'inkMuted'}>{formatDistance(distanceM)}</Type>
+          <Type role="big" color={inReach ? 'wax' : 'inkMuted'}>{formatDistance(nearest.distanceM)}</Type>
           <Type role="meta" color="inkMuted" style={{ marginLeft: 8 }}>
             {inReach ? 'away, in reach' : 'away, still sealed'}
           </Type>
@@ -99,8 +102,9 @@ export function Home({
       </Pressable>
 
       {rest.map((c) => (
-        <View
+        <Pressable
           key={c.id}
+          onPress={() => onOpen(c)}
           style={{
             marginHorizontal: GUT, marginTop: 10, padding: 14,
             flexDirection: 'row', alignItems: 'center',
@@ -110,10 +114,12 @@ export function Home({
         >
           <View style={{ flex: 1 }}>
             <Type role="label">{c.short}</Type>
-            <Type role="meta" color="inkMuted">{c.note ?? c.place}</Type>
+            <Type role="meta" color="inkMuted">
+              {formatDistance(c.distanceM)} away{c.note ? ` · ${c.note}` : ''}
+            </Type>
           </View>
           <Icon name="pin" size={18} color={c.state === 'opened' ? 'line' : 'glassEdge'} filled />
-        </View>
+        </Pressable>
       ))}
 
       <Pressable

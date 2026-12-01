@@ -27,6 +27,19 @@ export function haversineMetres(a: Coord, b: Coord): number {
   return 2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
 }
 
+/** Metres per degree of latitude, derived from the same earth radius
+ *  haversineMetres uses. Deriving it rather than writing 111320 matters:
+ *  the two differ by about 0.1%, which is enough to put "stand me 15 m away"
+ *  on the wrong side of the 15 m threshold. */
+const M_PER_DEG_LAT = (R * Math.PI) / 180;
+
+/** A point `metres` north of another. Used to stand the device a chosen
+ *  distance from a capsule without needing a real fix, so
+ *  haversineMetres(from, offsetNorth(from, d)) === d. */
+export function offsetNorth(from: Coord, metres: number): Coord {
+  return { lat: from.lat + metres / M_PER_DEG_LAT, lng: from.lng };
+}
+
 /** Stateless classification. Used for first paint and in tests. */
 export function stageFor(distanceM: number): Stage {
   if (distanceM <= AT_SPOT_M) return 'atSpot';

@@ -31,7 +31,7 @@ function presence(over: Partial<Presence> = {}): Presence {
 
 function withPosition(node: React.ReactNode, distanceM = 1200) {
   return (
-    <PositionProvider capsule={DEMO_CAPSULE.coord} initialMode="manual" initialDistanceM={distanceM}>
+    <PositionProvider initialNear={DEMO_CAPSULE.coord} initialMode="manual" initialDistanceM={distanceM}>
       {node}
     </PositionProvider>
   );

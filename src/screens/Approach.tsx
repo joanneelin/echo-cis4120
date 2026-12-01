@@ -8,7 +8,7 @@ import { AnimatedBottle } from '../components/Bottle';
 import { StepLadder, Presence, Absence } from '../components/StepLadder';
 import { Icon } from '../components/Icon';
 import { Capsule, YOU, THEM, COPY } from '../data/capsules';
-import { usePosition } from '../location/PositionProvider';
+import { useDistanceTo } from '../location/useDistance';
 import { formatDistance, stepsUnlocked } from '../location/gate';
 import { Presence as PresenceState } from '../presence/usePresence';
 
@@ -22,7 +22,7 @@ export function Approach({
   onBack: () => void;
   onRetake: () => void;
 }) {
-  const { distanceM, stage } = usePosition();
+  const { distanceM, stage } = useDistanceTo(capsule.coord);
   const { width } = useWindowDimensions();
 
   const atSpot = stage === 'atSpot';

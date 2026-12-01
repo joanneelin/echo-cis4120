@@ -5,7 +5,10 @@ import { supabase } from './client';
  *  membership, your presence row and the card that stays sealed. */
 export async function createCapsule(
   session: Session | null,
-  input: { place: string; note: string; photoUri: string | null; openSlot: boolean },
+  input: {
+    place: string; note: string; photoUri: string | null; openSlot: boolean;
+    coord: { lat: number; lng: number };
+  },
 ): Promise<boolean> {
   if (!supabase || !session) return false;
   const uid = session.user.id;
@@ -18,8 +21,8 @@ export async function createCapsule(
   const cap = await supabase.from('capsules').insert({
     id,
     place: input.place,
-    lat: 0,
-    lng: 0,
+    lat: input.coord.lat,
+    lng: input.coord.lng,
     backstop: backstop.toISOString().slice(0, 10),
     created_by: uid,
   });

@@ -3,7 +3,9 @@ import { View, Pressable, Modal } from 'react-native';
 import { Type } from './Type';
 import { T, GUT } from '../theme';
 import { usePosition } from '../location/PositionProvider';
+import { useDistanceTo } from '../location/useDistance';
 import { formatDistance } from '../location/gate';
+import type { Capsule } from '../data/capsules';
 
 /** Sets the distance the app reads, standing in for the GPS.
  *
@@ -18,9 +20,11 @@ const PRESETS: [string, number][] = [
   ['8 m', 8],
 ];
 
-export function DevControl() {
-  const { distanceM, accuracyM, mode, stage, permission, setMode, setManualDistance } = usePosition();
+export function DevControl({ capsules, near }: { capsules: Capsule[]; near: Capsule }) {
+  const { accuracyM, mode, permission, setMode, setManualNear } = usePosition();
+  const { distanceM, stage } = useDistanceTo(near.coord);
   const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState<Capsule>(near);
 
   return (
     <>
@@ -33,7 +37,7 @@ export function DevControl() {
         }}
       >
         <Type role="meta" color="surface">
-          {mode === 'gps' ? 'GPS' : 'set by hand'}  {formatDistance(distanceM)}  {stage}
+          {mode === 'gps' ? 'GPS' : 'by hand'}  {formatDistance(distanceM)} from {near.short}  {stage}
         </Type>
         <Type role="meta" color="glassFog">
           {mode === 'gps' && accuracyM != null ? `±${Math.round(accuracyM)} m` : 'tap to change'}
@@ -43,18 +47,35 @@ export function DevControl() {
       <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: '#1C232199' }} onPress={() => setOpen(false)} />
         <View style={{ backgroundColor: T.surface, padding: GUT, borderTopWidth: 1, borderTopColor: T.line }}>
-          <Type role="head">Position source</Type>
-          <Type role="meta" color="inkMuted" style={{ marginTop: 4, marginBottom: 14 }}>
-            Everything past this number behaves the same either way. GPS cannot
-            resolve room-scale distance indoors, so set it by hand in here.
+          <Type role="head">Where you are standing</Type>
+          <Type role="meta" color="inkMuted" style={{ marginTop: 4, marginBottom: 12 }}>
+            Puts you a chosen distance from a chosen capsule. Every other
+            distance in the app is then worked out from that, the same way it
+            would be from a real fix.
           </Type>
 
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 14 }}>
+            {capsules.map((c) => (
+              <Pressable
+                key={c.id}
+                onPress={() => setTarget(c)}
+                style={{
+                  marginRight: 8, marginBottom: 8, paddingVertical: 7, paddingHorizontal: 12,
+                  backgroundColor: target.id === c.id ? T.glassEdge : T.paper,
+                  borderWidth: 1, borderColor: target.id === c.id ? T.glassEdge : T.line,
+                }}
+              >
+                <Type role="meta" color={target.id === c.id ? 'surface' : 'inkMuted'}>{c.short}</Type>
+              </Pressable>
+            ))}
+          </View>
+
           {PRESETS.map(([label, m]) => {
-            const active = mode === 'manual' && Math.round(distanceM) === m;
+            const active = mode === 'manual' && target.id === near.id && Math.round(distanceM) === m;
             return (
               <Pressable
                 key={label}
-                onPress={() => { setManualDistance(m); setOpen(false); }}
+                onPress={() => { setManualNear(target.coord, m); setOpen(false); }}
                 style={{
                   paddingVertical: 12, paddingHorizontal: 14, marginBottom: 8,
                   backgroundColor: active ? T.glassEdge : T.paper,
@@ -63,7 +84,7 @@ export function DevControl() {
               >
                 <Type role="label" color={active ? 'surface' : 'ink'}>{label}</Type>
                 <Type role="meta" color={active ? 'glassFog' : 'inkMuted'}>
-                  {m > 1000 ? 'sealed' : m > 15 ? 'in reach' : 'at the spot'}
+                  from {target.short} · {m > 1000 ? 'sealed' : m > 15 ? 'in reach' : 'at the spot'}
                 </Type>
               </Pressable>
             );
