@@ -15,6 +15,8 @@ import { Approach } from './src/screens/Approach';
 import { Retake } from './src/screens/Retake';
 import { Unlocked } from './src/screens/Unlocked';
 import { SealCanvas } from './src/screens/SealCanvas';
+import { Compose } from './src/screens/Compose';
+import type { Item } from './src/components/CanvasItem';
 import { SealProof } from './src/screens/SealProof';
 import { CreateCapsule } from './src/screens/CreateCapsule';
 import { PositionProvider, usePosition } from './src/location/PositionProvider';
@@ -30,7 +32,7 @@ import { DEMO_CAPSULE } from './src/data/capsules';
  *  one before it, so the prototype cannot be walked into a state the real app
  *  could never produce. The style guide and the proof screen sit outside it,
  *  because neither is part of the story. */
-type Screen = 'home' | 'approach' | 'retake' | 'unlocked' | 'seal' | 'create' | 'styles' | 'proof';
+type Screen = 'home' | 'approach' | 'retake' | 'unlocked' | 'compose' | 'seal' | 'create' | 'styles' | 'proof';
 
 export default function App() {
   const [loaded] = useFonts({
@@ -60,11 +62,12 @@ export default function App() {
 function Shell() {
   const [screen, setScreen] = useState<Screen>('home');
   const [retakeUri, setRetakeUri] = useState<string | null>(null);
+  const [layerItems, setLayerItems] = useState<Item[]>([]);
   const auth = useAuth();
   const { stage } = usePosition();
   const presence = usePresence(DEMO_CAPSULE.id, auth.session);
-  const capsule = useCapsule(DEMO_CAPSULE.id, auth.session, presence.youHere);
-  const list = useCapsuleList(auth.session, presence.youHere);
+  const capsule = useCapsule(DEMO_CAPSULE.id, auth.session, presence.everyoneHere);
+  const list = useCapsuleList(auth.session, presence.everyoneHere);
 
   // Presence follows the proximity gate rather than a tap: arriving somewhere
   // is the event, so nobody has to tell the app they got there.
@@ -74,7 +77,7 @@ function Shell() {
   // Walking away closes the capsule again, so the screens that only exist
   // while it is open cannot be left on screen after it reseals.
   useEffect(() => {
-    if (stage !== 'atSpot' && (screen === 'retake' || screen === 'unlocked' || screen === 'seal')) {
+    if (stage !== 'atSpot' && ['retake', 'unlocked', 'compose', 'seal'].includes(screen)) {
       setScreen('approach');
     }
   }, [stage, screen]);
@@ -115,14 +118,22 @@ function Shell() {
             layers={capsule.layers}
             loading={capsule.loading}
             onRefresh={capsule.refresh}
-            onAddLayer={() => setScreen('seal')}
+            onAddLayer={() => setScreen('compose')}
+          />
+        )}
+        {screen === 'compose' && (
+          <Compose
+            photoUri={retakeUri}
+            onBack={() => setScreen('unlocked')}
+            onDone={(items) => { setLayerItems(items); setScreen('seal'); }}
           />
         )}
         {screen === 'seal' && (
           <SealCanvas
+            items={layerItems}
             retakeUri={retakeUri}
             addLayer={capsule.addLayer}
-            onDone={() => { setRetakeUri(null); setScreen('unlocked'); }}
+            onDone={() => { setLayerItems([]); setScreen('unlocked'); }}
           />
         )}
         {screen === 'create' && (

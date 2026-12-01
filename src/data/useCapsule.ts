@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase/client';
+import type { Item } from '../components/CanvasItem';
 
 /** A capsule's contents as they actually are right now, rather than as they
  *  were seeded. Everything added on a return visit lands here and comes back
@@ -8,6 +9,7 @@ import { supabase } from '../supabase/client';
 export type Layer = {
   id: string;
   note: string | null;
+  items: Item[];
   photoPath: string | null;
   photoUrl: string | null;
   createdAt: string;
@@ -23,7 +25,7 @@ export type CapsuleState = {
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
-  addLayer: (input: { note: string; photoUri: string | null }) => Promise<boolean>;
+  addLayer: (input: { items: Item[]; photoUri: string | null }) => Promise<boolean>;
 };
 
 export function useCapsule(capsuleId: string, session: Session | null, atSpot: boolean): CapsuleState {
@@ -50,7 +52,7 @@ export function useCapsule(capsuleId: string, session: Session | null, atSpot: b
     const cardRes = await supabase.from('sealed_cards').select('id, author_id, body').eq('capsule_id', capsuleId);
     const layerRes = await supabase
       .from('layers')
-      .select('id, note, photo_path, created_at, author_id')
+      .select('id, note, items, photo_path, created_at, author_id')
       .eq('capsule_id', capsuleId)
       .order('created_at', { ascending: true });
 
@@ -69,8 +71,13 @@ export function useCapsule(capsuleId: string, session: Session | null, atSpot: b
         url = s.data?.signedUrl ?? null;
       }
       return {
-        id: r.id, note: r.note, photoPath: r.photo_path, photoUrl: url,
-        createdAt: r.created_at, mine: r.author_id === myId,
+        id: r.id,
+        note: r.note,
+        items: (r.items ?? []) as Item[],
+        photoPath: r.photo_path,
+        photoUrl: url,
+        createdAt: r.created_at,
+        mine: r.author_id === myId,
       };
     }));
     setLayers(signed);
@@ -81,7 +88,7 @@ export function useCapsule(capsuleId: string, session: Session | null, atSpot: b
   useEffect(() => { void refresh(); }, [refresh, atSpot]);
 
   const addLayer = useCallback(
-    async ({ note, photoUri }: { note: string; photoUri: string | null }) => {
+    async ({ items, photoUri }: { items: Item[]; photoUri: string | null }) => {
       if (!live || !supabase || !myId) return false;
       setError(null);
       let photoPath: string | null = null;
@@ -103,10 +110,17 @@ export function useCapsule(capsuleId: string, session: Session | null, atSpot: b
         }
       }
 
+      // note is the text items joined up: a plain-text summary alongside the
+      // positioned version, so a layer still reads as something without the
+      // canvas to lay it out on.
+      const note = items.filter((i) => i.kind === 'text' && i.text?.trim())
+        .map((i) => i.text!.trim()).join('\n');
+
       const ins = await supabase.from('layers').insert({
         capsule_id: capsuleId,
         author_id: myId,
-        note: note.trim() || null,
+        note: note || null,
+        items,
         photo_path: photoPath,
       });
       if (ins.error) { setError(ins.error.message); return false; }

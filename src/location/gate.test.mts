@@ -55,12 +55,11 @@ ok('distance reads in metres below a km and km above', () => {
   assert.strictEqual(formatDistance(1200), '1.2 km');
 });
 
-ok('the ladder tracks the stage, and step 3 still needs the retake', () => {
-  assert.strictEqual(stepsUnlocked('sealed'), 0);
-  assert.strictEqual(stepsUnlocked('inReach'), 1);
-  assert.strictEqual(stepsUnlocked('atSpot'), 2, 'arriving clears the glass');
-  // 3 is never returned: only the retake unlocks the last step.
-  assert.ok(([0, 1, 2] as const).includes(stepsUnlocked('atSpot')));
+ok('step 2 needs everyone there, not just you arriving', () => {
+  assert.strictEqual(stepsUnlocked('sealed', false), 0);
+  assert.strictEqual(stepsUnlocked('inReach', true), 1);
+  assert.strictEqual(stepsUnlocked('atSpot', false), 1, 'alone at the spot must not clear the glass');
+  assert.strictEqual(stepsUnlocked('atSpot', true), 2);
 });
 
 console.log(`\n${n} checks passed`);

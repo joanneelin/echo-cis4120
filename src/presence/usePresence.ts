@@ -2,55 +2,60 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase/client';
 
-/** Whether you are at the spot for a given capsule.
+/** Who is at the spot right now, for a given capsule.
  *
- *  Presence is written to Postgres when a backend is configured, because the
- *  unlock rule is evaluated there and not here. It is read back after each
- *  write rather than subscribed to: a capsule opens on your own arrival, so
- *  there is no second client whose changes we would need to hear about. */
+ *  A capsule opens when everyone on it is there. On one device that works
+ *  because the other person arrived first, which is an ordinary thing to be
+ *  true: their presence row is already set, and yours is the last one.
+ *
+ *  Presence is written to Postgres, because the unlock rule is evaluated
+ *  there and not here. It is read back after each write rather than
+ *  subscribed to: nobody's state changes during a session except your own. */
 export type Presence = {
   youHere: boolean;
-  told: boolean;
+  themHere: boolean;
+  everyoneHere: boolean;
   backend: 'supabase' | 'local';
   pending: boolean;
   /** Driven by the proximity gate, not by a tap. */
   setAtSpot: (atSpot: boolean) => void;
-  tellThem: () => void;
 };
 
 export function usePresence(capsuleId: string, session: Session | null): Presence {
   const [youHere, setYouHere] = useState(false);
-  const [told, setTold] = useState(false);
+  const [themHere, setThemHere] = useState(false);
+  const [solo, setSolo] = useState(true);
   const [pending, setPending] = useState(false);
 
   const live = Boolean(supabase && session);
   const myId = session?.user?.id ?? null;
   const lastWritten = useRef<boolean | null>(null);
 
-  // Read the current row once on sign-in, so arriving, backgrounding the app
-  // and coming back does not silently forget that you are here.
-  useEffect(() => {
-    if (!live || !supabase || !myId) { lastWritten.current = null; return; }
-    let cancelled = false;
-    supabase
+  const read = useCallback(async () => {
+    if (!supabase || !myId) return;
+    const { data } = await supabase
       .from('presence')
-      .select('at_spot')
-      .eq('capsule_id', capsuleId)
-      .eq('user_id', myId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        setYouHere(Boolean(data.at_spot));
-        lastWritten.current = Boolean(data.at_spot);
-      });
-    return () => { cancelled = true; };
-  }, [live, myId, capsuleId]);
+      .select('user_id, at_spot')
+      .eq('capsule_id', capsuleId);
+    const rows = data ?? [];
+    const others = rows.filter((r) => r.user_id !== myId);
+    setYouHere(rows.some((r) => r.user_id === myId && r.at_spot));
+    setSolo(others.length === 0);
+    // Everyone else, not just someone else: a capsule with three people needs
+    // all three.
+    setThemHere(others.length > 0 && others.every((r) => r.at_spot));
+    lastWritten.current = rows.find((r) => r.user_id === myId)?.at_spot ?? null;
+  }, [myId, capsuleId]);
+
+  useEffect(() => {
+    if (!live) { lastWritten.current = null; return; }
+    void read();
+  }, [live, read]);
 
   const setAtSpot = useCallback(
     (atSpot: boolean) => {
       if (!live || !supabase || !myId) {
         setYouHere(atSpot);
-        if (!atSpot) setTold(false);
         return;
       }
       if (lastWritten.current === atSpot) return;
@@ -69,19 +74,19 @@ export function usePresence(capsuleId: string, session: Session | null): Presenc
             console.warn('presence write failed:', error.message);
             return;
           }
-          setYouHere(atSpot);
-          if (!atSpot) setTold(false);
+          void read();
         });
     },
-    [live, myId, capsuleId],
+    [live, myId, capsuleId, read],
   );
 
   return {
     youHere,
-    told,
+    themHere,
+    // A capsule you sealed alone has nobody else to wait for.
+    everyoneHere: youHere && (solo || themHere),
     backend: live ? 'supabase' : 'local',
     pending,
     setAtSpot,
-    tellThem: useCallback(() => setTold(true), []),
   };
 }

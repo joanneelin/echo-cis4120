@@ -66,13 +66,29 @@ const id = `test_${Date.now().toString(36)}`;
   assert.ok(signed.data?.signedUrl, `signed url: ${signed.error?.message}`);
   ok('and comes back as a signed url');
 
-  const ins = await c.from('layers').insert({ capsule_id: id, author_id: uid, note: 'test note', photo_path: path });
-  assert.ok(!ins.error, `layer insert: ${ins.error?.message}`);
-  ok('a layer row saves');
+  // What the compose screen produces: positioned items, not a blob of text.
+  const items = [
+    { id: 'i0', kind: 'photo', x: 0.08, y: 0.06 },
+    { id: 'i1', kind: 'text', x: 0.12, y: 0.52, text: 'came back. still cannot fit them in' },
+    { id: 'i2', kind: 'sticker', x: 0.78, y: 0.18 },
+  ];
+  const ins = await c.from('layers').insert({
+    capsule_id: id, author_id: uid, note: 'came back. still cannot fit them in',
+    items, photo_path: path,
+  });
+  assert.ok(!ins.error, `layer insert: ${ins.error?.message}. Has migration-006 been run?`);
+  ok('a layer saves with the positions of everything on it');
 
   const read = await c.from('layers').select('*').eq('capsule_id', id);
   assert.strictEqual(read.data?.length, 1, 'the layer should read back while open');
   ok('and reads back, so it survives a restart');
+
+  const back = read.data![0].items as typeof items;
+  assert.strictEqual(back.length, 3, 'all three items should come back');
+  assert.strictEqual(back[1].text, 'came back. still cannot fit them in');
+  assert.ok(Math.abs(back[2].x - 0.78) < 1e-9 && Math.abs(back[2].y - 0.18) < 1e-9,
+    'positions must survive the round trip exactly, or a layer reflows on reload');
+  ok('the positions survive the round trip, so the layout is what you arranged');
 
   await c.from('presence').upsert({ capsule_id: id, user_id: uid, at_spot: false }, { onConflict: 'capsule_id,user_id' });
   const sealed = await c.from('layers').select('*').eq('capsule_id', id);

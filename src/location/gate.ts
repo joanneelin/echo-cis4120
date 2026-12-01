@@ -50,10 +50,11 @@ export function formatDistance(distanceM: number): string {
   return `${(distanceM / 1000).toFixed(1)} km`;
 }
 
-/** How many of the three ladder steps are unlocked. Step 3 needs the retake,
- *  so proximity alone never unlocks it. */
-export function stepsUnlocked(stage: Stage): 0 | 1 | 2 {
+/** How many of the three ladder steps are unlocked. Step 2 needs everyone on
+ *  the capsule to be at the spot, and step 3 needs the retake, so proximity
+ *  alone never unlocks either. */
+export function stepsUnlocked(stage: Stage, everyonePresent: boolean): 0 | 1 | 2 {
   if (stage === 'sealed') return 0;
   if (stage === 'inReach') return 1;
-  return 2;
+  return everyonePresent ? 2 : 1;
 }

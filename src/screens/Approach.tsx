@@ -26,14 +26,15 @@ export function Approach({
   const { width } = useWindowDimensions();
 
   const atSpot = stage === 'atSpot';
-  const done = stepsUnlocked(stage);
+  const { themHere, everyoneHere } = presence;
+  const done = stepsUnlocked(stage, everyoneHere);
 
   // The fog is the only thing encoding the unlock state, so it moves only when
   // both people are actually at the spot, and it eases rather than stepping.
   const fog = useSharedValue(1);
   useEffect(() => {
-    fog.value = withTiming(atSpot ? 0 : 1, { duration: 1600, easing: Easing.inOut(Easing.quad) });
-  }, [atSpot, fog]);
+    fog.value = withTiming(everyoneHere ? 0 : 1, { duration: 1600, easing: Easing.inOut(Easing.quad) });
+  }, [everyoneHere, fog]);
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={{ paddingBottom: 30 }}>
@@ -71,15 +72,15 @@ export function Approach({
           {atSpot
             ? <Presence label={`${YOU} is here`} />
             : <Absence label={`${YOU} is ${formatDistance(distanceM)} away`} />}
-          {atSpot
-            ? <Presence label={COPY.alsoSealed} />
-            : <Absence label={COPY.stillSealed} />}
+          {themHere
+            ? <Presence label={atSpot ? COPY.themHere : COPY.themWaiting} />
+            : <Absence label={COPY.alsoSealed} />}
         </View>
 
         <StepLadder done={done} />
 
         <View style={{ padding: GUT }}>
-          {atSpot ? (
+          {everyoneHere ? (
             <Pressable
               onPress={onRetake}
               style={{ paddingVertical: 15, backgroundColor: T.wax, alignItems: 'center' }}
@@ -89,7 +90,7 @@ export function Approach({
           ) : (
             <Type role="meta" color="inkMuted" style={{ textAlign: 'center' }}>
               {stage === 'inReach'
-                ? 'Keep walking. The glass clears when you are standing there'
+                ? 'Keep walking. The glass clears when you are both there'
                 : 'Too far away. This one opens where it was sealed'}
             </Type>
           )}

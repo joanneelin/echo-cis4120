@@ -1,0 +1,65 @@
+import React from 'react';
+import { View, Image } from 'react-native';
+import { Type } from './Type';
+import { Heart, Doodle, Icon } from './Icon';
+import { T } from '../theme';
+
+export type ItemKind = 'photo' | 'text' | 'doodle' | 'sticker';
+
+export type Item = {
+  id: string;
+  kind: ItemKind;
+  /** Fractions of the canvas, so a layer renders the same at any width. */
+  x: number;
+  y: number;
+  text?: string;
+};
+
+export const TRAY: { kind: ItemKind; label: string }[] = [
+  { kind: 'photo', label: 'photo' },
+  { kind: 'text', label: 'text' },
+  { kind: 'doodle', label: 'doodle' },
+  { kind: 'sticker', label: 'sticker' },
+];
+
+export const ITEM_SIZE: Record<ItemKind, { w: number; h: number }> = {
+  photo:   { w: 150, h: 110 },
+  text:    { w: 190, h: 60 },
+  doodle:  { w: 110, h: 54 },
+  sticker: { w: 34, h: 34 },
+};
+
+/** What an item looks like once it is on the canvas. Used for the real thing,
+ *  for the dragging copy, and for the tray chip, so they cannot disagree. */
+export function ItemBody({
+  item, photoUri, faded,
+}: { item: Item; photoUri?: string | null; faded?: boolean }) {
+  const o = faded ? 0.75 : 1;
+  switch (item.kind) {
+    case 'photo':
+      return photoUri ? (
+        <Image
+          source={{ uri: photoUri }}
+          style={{ width: '100%', height: '100%', opacity: o, backgroundColor: T.sand }}
+          resizeMode="cover"
+        />
+      ) : (
+        <View style={{
+          width: '100%', height: '100%', opacity: o, backgroundColor: T.sand,
+          alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: T.line,
+        }}>
+          <Icon name="camera" size={20} color="inkMuted" />
+        </View>
+      );
+    case 'text':
+      return (
+        <Type role="hand" numberOfLines={3} style={{ opacity: o }}>
+          {item.text?.trim() || 'tap to write'}
+        </Type>
+      );
+    case 'doodle':
+      return <View style={{ opacity: o }}><Doodle width={ITEM_SIZE.doodle.w} height={ITEM_SIZE.doodle.h} color="glassEdge" /></View>;
+    case 'sticker':
+      return <View style={{ opacity: o }}><Heart width={ITEM_SIZE.sticker.w} /></View>;
+  }
+}

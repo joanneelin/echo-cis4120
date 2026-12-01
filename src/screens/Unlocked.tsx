@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, ScrollView, Pressable, Image, ActivityIndicator, RefreshControl } from 'react-native';
 import { Type, s } from '../components/Type';
+import { ItemBody, ITEM_SIZE } from '../components/CanvasItem';
 import { Bottle } from '../components/Bottle';
 import { Padlock, Heart, Doodle, Dog, Cat } from '../components/Icon';
 import { T, GUT } from '../theme';
@@ -20,6 +21,9 @@ export function Unlocked({
   onAddLayer: () => void;
 }) {
   const [turned, setTurned] = useState<Record<string, boolean>>({});
+  // Item positions are fractions of the canvas, so rendering one back needs
+  // the width it is being rendered at.
+  const [cardW, setCardW] = useState<Record<string, number>>({});
 
   return (
     <ScrollView
@@ -53,15 +57,39 @@ export function Unlocked({
             LAYERS ADDED SINCE  ({layers.length})
           </Type>
           {layers.map((l) => (
-            <View
-              key={l.id}
-              style={{ marginBottom: 10, backgroundColor: T.surface, borderWidth: 1, borderColor: T.line, padding: 14 }}
-            >
-              {l.photoUrl && (
-                <Image source={{ uri: l.photoUrl }} style={{ width: '100%', height: 180, backgroundColor: T.sand }} resizeMode="cover" />
+            <View key={l.id} style={{ marginBottom: 10 }}>
+              {/* Laid out the way it was composed, so what you arranged is what
+                  comes back. Falls back to a plain reading if a layer predates
+                  positions. */}
+              {l.items.length > 0 ? (
+                <View
+                  onLayout={(e) => setCardW((w) => ({ ...w, [l.id]: e.nativeEvent.layout.width }))}
+                  style={{ height: 300, backgroundColor: T.surface, borderWidth: 1, borderColor: T.line }}
+                >
+                  {l.items.map((it) => (
+                    <View
+                      key={it.id}
+                      style={{
+                        position: 'absolute',
+                        left: it.x * ((cardW[l.id] ?? 320) - 24) + 12,
+                        top: it.y * (300 - 24) + 12,
+                        width: ITEM_SIZE[it.kind].w,
+                        minHeight: ITEM_SIZE[it.kind].h,
+                      }}
+                    >
+                      <ItemBody item={it} photoUri={l.photoUrl} />
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <View style={{ backgroundColor: T.surface, borderWidth: 1, borderColor: T.line, padding: 14 }}>
+                  {l.photoUrl && (
+                    <Image source={{ uri: l.photoUrl }} style={{ width: '100%', height: 180, backgroundColor: T.sand }} resizeMode="cover" />
+                  )}
+                  {l.note && <Type role="hand" style={{ marginTop: l.photoUrl ? 12 : 0 }}>{l.note}</Type>}
+                </View>
               )}
-              {l.note && <Type role="hand" style={{ marginTop: l.photoUrl ? 12 : 0 }}>{l.note}</Type>}
-              <Type role="meta" color="inkMuted" style={{ marginTop: 8 }}>
+              <Type role="meta" color="inkMuted" style={{ marginTop: 6 }}>
                 {l.mine ? YOU : THEM} · {new Date(l.createdAt).toLocaleDateString()}
               </Type>
             </View>

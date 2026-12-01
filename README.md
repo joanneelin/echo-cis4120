@@ -44,7 +44,8 @@ src/location/PositionProvider.tsx   publishes one distance, GPS or hand-set
 src/presence/usePresence.ts  who is at the spot, local or over Realtime
 src/supabase/schema.sql      tables, the unlock rule, the security policies
 src/components/              the drawn art: bottle, icons, map, ladder
-src/screens/                 home, approach, retake, unlocked, seal, styles
+src/screens/                 home, approach, retake, unlocked, compose, seal
+src/components/CanvasItem.tsx what can go on a canvas, and how it draws
 ```
 
 Start with `src/location/gate.ts`. It is the only real logic in the project and
@@ -53,7 +54,13 @@ it has tests, so it can be read and changed without a phone in your hand.
 ## How the proximity gate works
 
 Three states, by distance to the capsule: over 1 km is sealed, under 1 km is in
-reach, under 15 m is at the spot. Arriving is what opens a capsule.
+reach, under 15 m is at the spot.
+
+A capsule opens when everyone on it is at the spot. One device is enough for
+the seeded capsule because the other person arrived first, which is an ordinary
+thing to be true: her presence row is already set and yours is the last one. A
+capsule you seal yourself has one member, so the same rule opens it on your own
+arrival with no special case.
 
 15 m rather than something tighter because phone GPS is accurate to roughly
 5 to 20 m in the open and worse under cover. The gate also has hysteresis, so a
@@ -90,6 +97,19 @@ and only turned up when a test signed in and tried the real operation.
 The rule: **a policy that reads another RLS-protected table must go through a
 `security definer` function.** `is_member()` and `is_capsule_creator()` exist
 for exactly that.
+
+## The canvas
+
+`Compose.tsx` is the layer editor. Four kinds of thing can go on a canvas, and
+each is dragged out of the tray and dropped where you want it. Anything placed
+can be dragged again, long pressed to remove, or tapped to edit if it is text.
+
+Positions are stored as **fractions of the canvas**, not pixels, so a layer
+renders identically at any width and comes back laid out the way it was made.
+`create.test.mts` checks that the positions survive the round trip exactly,
+because a rounding error there would reflow every saved layer on reload.
+
+Dropping an item outside the canvas discards it. That is how you cancel a drag.
 
 ## Backend setup
 

@@ -45,62 +45,56 @@ const ok = (name: string) => { n++; console.log('  ok  ' + name); };
 
 console.log('\nagainst ' + URL_ + '\n');
 
-// Start from a known state.
+// The demo state: Mia got to the spot first, you have not arrived yet.
+// The test leaves the project in exactly this state.
+await setAtSpot('mia@echo.test', true);
 await setAtSpot('joanne@echo.test', false);
-await setAtSpot('mia@echo.test', false);
 
 {
   const { c } = await as('joanne@echo.test');
   ok('both accounts can sign in with the publishable key');
 
   const { data: open } = await c.rpc('capsule_is_open', { cid: CAPSULE });
-  assert.strictEqual(open, false, 'must be sealed with nobody at the spot');
-  ok('capsule_is_open is false while nobody is at the spot');
+  assert.strictEqual(open, false, 'one person at the spot must not open it');
+  ok('one person there is not enough, even though she is already waiting');
 
   const { data: cards, error } = await c.from('sealed_cards').select('*').eq('capsule_id', CAPSULE);
   assert.ok(!error, error?.message);
   assert.strictEqual(cards!.length, 1, `sealed: expected only my own card, got ${cards!.length}`);
-  ok('sealed: the response contains one card, mine, and not the other');
-}
+  ok('sealed: the response contains one card, mine, and not hers');
 
-// The rule is per person: the other account standing there does nothing for me.
-await setAtSpot('mia@echo.test', true);
-{
-  const { c } = await as('joanne@echo.test');
-  const { data: open } = await c.rpc('capsule_is_open', { cid: CAPSULE });
-  assert.strictEqual(open, false, 'someone else being there must not open it for me');
-  const { data: cards } = await c.from('sealed_cards').select('*').eq('capsule_id', CAPSULE);
-  assert.strictEqual(cards!.length, 1, 'and must not release the other card');
-  ok('the other account arriving does not open it for me');
+  const { data: pres } = await c.from('presence').select('user_id, at_spot').eq('capsule_id', CAPSULE);
+  assert.strictEqual(pres!.length, 2, 'both members should have a presence row');
+  assert.strictEqual(pres!.filter((r) => r.at_spot).length, 1, 'exactly one of us is there');
+  ok('the app can see she is there and I am not');
 }
-await setAtSpot('mia@echo.test', false);
 
 // A client still cannot speak for anyone but itself.
 {
   const { c } = await as('joanne@echo.test');
   const mia = await as('mia@echo.test');
   const { error } = await c.from('presence').upsert(
-    { capsule_id: CAPSULE, user_id: mia.uid, at_spot: true },
+    { capsule_id: CAPSULE, user_id: mia.uid, at_spot: false },
     { onConflict: 'capsule_id,user_id' },
   );
-  assert.ok(error, 'one account was able to write the other\'s presence row');
-  ok('one client cannot write another account\'s presence row');
+  assert.ok(error, "one account was able to write the other's presence row");
+  ok("one client cannot write another account's presence row");
 }
 
-// Arriving opens it.
+// You arrive. That is the last condition.
 await setAtSpot('joanne@echo.test', true);
 {
   const { c } = await as('joanne@echo.test');
   const { data: open } = await c.rpc('capsule_is_open', { cid: CAPSULE });
-  assert.strictEqual(open, true, 'standing at the spot should open it');
-  ok('capsule_is_open flips to true once I am at the spot');
+  assert.strictEqual(open, true, 'both at the spot should open it');
+  ok('the capsule opens once we are both there');
 
   const { data: cards } = await c.from('sealed_cards').select('*').eq('capsule_id', CAPSULE);
   assert.strictEqual(cards!.length, 2, `open: expected both cards, got ${cards!.length}`);
-  ok('open: the other card is now in the response');
+  ok('open: her card is now in the response');
 
   const { error: layerErr } = await c.from('layers').select('id').eq('capsule_id', CAPSULE);
-  assert.ok(!layerErr, `layers table unreadable: ${layerErr?.message}. Has migration-002 been run?`);
+  assert.ok(!layerErr, `layers unreadable: ${layerErr?.message}. Has migration-002 been run?`);
   ok('layers are readable once the capsule is open');
 }
 
@@ -108,9 +102,14 @@ await setAtSpot('joanne@echo.test', true);
 await setAtSpot('joanne@echo.test', false);
 {
   const { c } = await as('joanne@echo.test');
+  const { data: open } = await c.rpc('capsule_is_open', { cid: CAPSULE });
+  assert.strictEqual(open, false, 'leaving must reseal it');
   const { data: cards } = await c.from('sealed_cards').select('*').eq('capsule_id', CAPSULE);
-  assert.strictEqual(cards!.length, 1, 'leaving the spot must reseal it');
-  ok('walking away reseals it, and the card stops being delivered');
+  assert.strictEqual(cards!.length, 1, 'and stop delivering her card');
+  ok('walking away reseals it, and her card stops being delivered');
 }
 
-console.log(`\n${n} checks passed. Project left sealed.\n`);
+// Leave it ready to demo: she is there, you are not.
+await setAtSpot('mia@echo.test', true);
+
+console.log(`\n${n} checks passed. Mia is at the spot, you are not: ready to demo.\n`);
