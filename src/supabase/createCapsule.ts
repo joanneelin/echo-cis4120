@@ -25,6 +25,7 @@ export async function createCapsule(
     lng: input.coord.lng,
     backstop: backstop.toISOString().slice(0, 10),
     created_by: uid,
+    open_slot: input.openSlot,
   });
   if (cap.error) { console.warn('capsule insert:', cap.error.message); return false; }
 

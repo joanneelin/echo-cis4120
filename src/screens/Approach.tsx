@@ -26,7 +26,7 @@ export function Approach({
   const { width } = useWindowDimensions();
 
   const atSpot = stage === 'atSpot';
-  const { themHere, everyoneHere } = presence;
+  const { themHere, everyoneHere, solo } = presence;
   const done = stepsUnlocked(stage, everyoneHere);
 
   // The fog is the only thing encoding the unlock state, so it moves only when
@@ -72,9 +72,16 @@ export function Approach({
           {atSpot
             ? <Presence label={`${YOU} is here`} />
             : <Absence label={`${YOU} is ${formatDistance(distanceM)} away`} />}
-          {themHere
-            ? <Presence label={atSpot ? COPY.themHere : COPY.themWaiting} />
-            : <Absence label={COPY.alsoSealed} />}
+          {/* Nothing about anyone else on a capsule that is only yours. It
+              used to show an absence row saying she had sealed a card in it,
+              which was untrue of a capsule sealed alone. */}
+          {solo ? (
+            <Presence label={capsule.openSlot ? COPY.slotOpen : COPY.slotClosed} />
+          ) : themHere ? (
+            <Presence label={atSpot ? COPY.themHere : COPY.themWaiting} />
+          ) : (
+            <Absence label={COPY.alsoSealed} />
+          )}
         </View>
 
         <StepLadder done={done} />
@@ -90,7 +97,9 @@ export function Approach({
           ) : (
             <Type role="meta" color="inkMuted" style={{ textAlign: 'center' }}>
               {stage === 'inReach'
-                ? 'Keep walking. The glass clears when you are both there'
+                ? solo
+                  ? 'Keep walking. The glass clears when you are standing there'
+                  : 'Keep walking. The glass clears when you are both there'
                 : 'Too far away. This one opens where it was sealed'}
             </Type>
           )}

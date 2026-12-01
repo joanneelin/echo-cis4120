@@ -19,7 +19,7 @@ export function useCapsuleList(session: Session | null, atSpot: boolean) {
     setLoading(true);
     const { data, error } = await supabase
       .from('capsules')
-      .select('id, place, lat, lng, backstop')
+      .select('id, place, lat, lng, backstop, open_slot')
       .order('backstop', { ascending: true });
     setLoading(false);
     if (error || !data?.length) return;   // keep the seeded list rather than blanking
@@ -38,8 +38,8 @@ export function useCapsuleList(session: Session | null, atSpot: boolean) {
           taken: s?.taken ?? '',
           backstop: s?.backstop ?? `opens anyway ${r.backstop}`,
           state: (s?.state ?? 'sealed') as CapsuleState,
-          note: s?.note,
-          openSlot: s?.openSlot,
+          note: s?.note ?? (r.open_slot ? 'one slot still open' : undefined),
+          openSlot: r.open_slot ?? false,
         };
       }),
     );

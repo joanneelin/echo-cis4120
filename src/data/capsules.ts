@@ -94,6 +94,8 @@ export const COPY = {
   step3: 'Retake the photo',
   step3pay: 'The lock opens',
   retake: 'Line it up with the old one',
+  slotOpen: 'Just yours, and one slot still open',
+  slotClosed: 'Just yours. Closed off',
   themHere: `${THEM} is here`,
   themWaiting: `${THEM} is already there, waiting`,
   alsoSealed: `${THEM} sealed a card in here too`,

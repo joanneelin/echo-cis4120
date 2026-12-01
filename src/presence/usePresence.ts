@@ -15,6 +15,9 @@ export type Presence = {
   youHere: boolean;
   themHere: boolean;
   everyoneHere: boolean;
+  /** Nobody else is on this capsule. A screen that talks about "them" has to
+   *  know this, or a capsule you sealed alone claims someone else is in it. */
+  solo: boolean;
   backend: 'supabase' | 'local';
   pending: boolean;
   /** Driven by the proximity gate, not by a tap. */
@@ -83,6 +86,7 @@ export function usePresence(capsuleId: string, session: Session | null): Presenc
   return {
     youHere,
     themHere,
+    solo,
     // A capsule you sealed alone has nobody else to wait for.
     everyoneHere: youHere && (solo || themHere),
     backend: live ? 'supabase' : 'local',

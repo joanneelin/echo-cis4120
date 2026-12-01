@@ -21,10 +21,18 @@ const ok = (m: string) => { n++; console.log('  ok  ' + m); };
 const id = `test_${Date.now().toString(36)}`;
 {
   const cap = await c.from('capsules').insert({
-    id, place: 'Test Spot', lat: 0, lng: 0, backstop: '2027-12-01', created_by: uid,
+    id, place: 'Test Spot', lat: 0, lng: 0, backstop: '2027-12-01',
+    created_by: uid, open_slot: false,
   });
   assert.ok(!cap.error, `capsule insert: ${cap.error?.message}`);
   ok('a signed in user can seal a new capsule');
+
+  // "Do not let anyone else seal here" has to survive the round trip: it was
+  // collected on the create screen and silently discarded.
+  const closed = await c.from('capsules').select('open_slot').eq('id', id).single();
+  assert.ok(!closed.error, `open_slot missing: ${closed.error?.message}. Has migration-007 been run?`);
+  assert.strictEqual(closed.data!.open_slot, false, 'a capsule sealed closed off must stay closed off');
+  ok('closing the slot off is stored, not thrown away');
 
   const mem = await c.from('capsule_members').insert({ capsule_id: id, user_id: uid });
   assert.ok(!mem.error, `member insert: ${mem.error?.message}`);

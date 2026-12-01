@@ -22,8 +22,14 @@ import { Item, ItemBody, ITEM_SIZE } from '../components/CanvasItem';
  *  conditions at once, small enough and close enough, and anything short of it
  *  springs back. */
 
-const COMMIT_SCALE = 0.42;
-const COMMIT_RADIUS = 90;
+/** How close the canvas has to get to the bottle before it goes in. */
+const COMMIT_RADIUS = 110;
+/** Where it starts shrinking. Between here and COMMIT_RADIUS it scales down
+ *  on its own, so dragging is enough on its own and a pinch is an
+ *  accelerator rather than a requirement. Requiring two fingers made this
+ *  impossible with a mouse and undiscoverable with one. */
+const SHRINK_FROM = 420;
+const MIN_AUTO_SCALE = 0.3;
 const CANVAS_H = 320;
 
 type Phase = 'aim' | 'sealing' | 'sealed';
@@ -48,29 +54,45 @@ export function SealCanvas({
   const bottleTop = height - bottleH - 170;
   const targetY = bottleTop + bottleH * 0.5 - (canvasTop + CANVAS_H / 2);
 
-  const scale = useSharedValue(1);
-  const saved = useSharedValue(1);
+  const pinch = useSharedValue(1);     // what two fingers asked for
+  const savedPinch = useSharedValue(1);
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
 
+  /** Distance from where the canvas is now to where the bottle is. */
+  const distance = useDerivedValue(() =>
+    Math.sqrt(tx.value ** 2 + (ty.value - targetY) ** 2));
+
+  /** 0 when the canvas has not moved, 1 when it is close enough to go in. */
   const progress = useDerivedValue(() => {
-    const shrink = Math.min(1, Math.max(0, (1 - scale.value) / (1 - COMMIT_SCALE)));
-    const dist = Math.sqrt(tx.value ** 2 + (ty.value - targetY) ** 2);
-    const near = Math.min(1, Math.max(0, 1 - dist / (COMMIT_RADIUS * 3)));
-    return Math.min(shrink, near);
+    const d = distance.value;
+    if (d <= COMMIT_RADIUS) return 1;
+    if (d >= SHRINK_FROM) return 0;
+    return (SHRINK_FROM - d) / (SHRINK_FROM - COMMIT_RADIUS);
   });
+
+  /** The canvas shrinks as it approaches, so it visibly becomes something
+   *  that could fit through the neck. Pinching multiplies it. */
+  const scale = useDerivedValue(() => {
+    const auto = 1 - progress.value * (1 - MIN_AUTO_SCALE);
+    return Math.max(0.08, Math.min(1, auto * pinch.value));
+  });
+
+  // sealed is a plain number so the shrink animation can be driven after the
+  // gesture ends, when scale is derived and cannot be assigned to.
+  const sealing = useSharedValue(0);
 
   const commit = () => {
     setPhase('sealing');
-    scale.value = withTiming(0.02, { duration: 420, easing: Easing.in(Easing.quad) });
+    sealing.value = withTiming(1, { duration: 420, easing: Easing.in(Easing.quad) });
     tx.value = withTiming(0, { duration: 420 });
     ty.value = withTiming(targetY, { duration: 420 });
   };
 
   const cancel = () => {
-    scale.value = withSpring(1, { damping: 18 });
+    pinch.value = withSpring(1, { damping: 18 });
     tx.value = withSpring(0, { damping: 18 });
     ty.value = withSpring(0, { damping: 18 });
   };
@@ -93,14 +115,15 @@ export function SealCanvas({
     return () => { alive = false; clearTimeout(a); clearTimeout(b); };
   }, [phase]);
 
-  const pinch = Gesture.Pinch()
+  // One condition now, and it is about where the canvas is rather than how
+  // small it is, because the size follows the position. Letting go close
+  // enough seals it; letting go anywhere else springs it back.
+  const pinchGesture = Gesture.Pinch()
     .enabled(phase === 'aim')
-    .onStart(() => { saved.value = scale.value; })
-    .onUpdate((e) => { scale.value = Math.min(1, Math.max(0.1, saved.value * e.scale)); })
+    .onStart(() => { savedPinch.value = pinch.value; })
+    .onUpdate((e) => { pinch.value = Math.max(0.25, Math.min(1.4, savedPinch.value * e.scale)); })
     .onEnd(() => {
-      const d = Math.sqrt(tx.value ** 2 + (ty.value - targetY) ** 2);
-      if (scale.value <= COMMIT_SCALE && d <= COMMIT_RADIUS) runOnJS(commit)();
-      else runOnJS(cancel)();
+      if (distance.value <= COMMIT_RADIUS) runOnJS(commit)();
     });
 
   const pan = Gesture.Pan()
@@ -108,21 +131,31 @@ export function SealCanvas({
     .onStart(() => { startX.value = tx.value; startY.value = ty.value; })
     .onUpdate((e) => { tx.value = startX.value + e.translationX; ty.value = startY.value + e.translationY; })
     .onEnd(() => {
-      const d = Math.sqrt(tx.value ** 2 + (ty.value - targetY) ** 2);
-      if (scale.value <= COMMIT_SCALE && d <= COMMIT_RADIUS) runOnJS(commit)();
-      else if (scale.value > COMMIT_SCALE) runOnJS(cancel)();
+      if (distance.value <= COMMIT_RADIUS) runOnJS(commit)();
+      else runOnJS(cancel)();
     });
 
   const canvasStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }],
+    transform: [
+      { translateX: tx.value },
+      { translateY: ty.value },
+      { scale: scale.value * (1 - sealing.value * 0.97) },
+    ],
     opacity: withTiming(phase === 'sealed' ? 0 : 1, { duration: 200 }),
   }));
-  const hintStyle = useAnimatedStyle(() => ({ opacity: 0.4 + 0.6 * progress.value }));
+  const hintStyle = useAnimatedStyle(() => ({ opacity: 0.45 + 0.55 * progress.value }));
+
+  /** The bottle brightens as the canvas gets close, so the target is obvious
+   *  without a label telling you where to aim. */
+  const targetStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 + progress.value * 0.08 }],
+    opacity: 0.75 + progress.value * 0.25,
+  }));
 
   // ------------------------------------------------------------ aim and seal
   return (
     <View style={{ flex: 1, backgroundColor: T.paper }}>
-      <GestureDetector gesture={Gesture.Simultaneous(pinch, pan)}>
+      <GestureDetector gesture={Gesture.Simultaneous(pinchGesture, pan)}>
         <Animated.View
           style={[
             {
@@ -150,9 +183,14 @@ export function SealCanvas({
         </Animated.View>
       </GestureDetector>
 
-      <View style={{ position: 'absolute', left: 0, right: 0, top: bottleTop, alignItems: 'center' }}>
+      <Animated.View
+        style={[
+          { position: 'absolute', left: 0, right: 0, top: bottleTop, alignItems: 'center' },
+          targetStyle,
+        ]}
+      >
         <Bottle width={bottleW} fog={phase === 'sealed' ? 1 : 0.1} cork={cork} contents={phase !== 'aim'} />
-      </View>
+      </Animated.View>
 
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 36, alignItems: 'center', paddingHorizontal: GUT }}>
         {phase === 'sealed' ? (
@@ -173,7 +211,7 @@ export function SealCanvas({
           <Animated.View style={hintStyle}>
             <Type role="label" color="inkMuted" style={{ textAlign: 'center' }}>{COPY.sealTarget}</Type>
             <Type role="meta" color="inkMuted" style={{ textAlign: 'center', marginTop: 4 }}>
-              Pinch it smaller with two fingers and drag it down
+              Drag it down onto the bottle. It shrinks as it gets close
             </Type>
           </Animated.View>
         )}

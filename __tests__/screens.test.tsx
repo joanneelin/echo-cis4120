@@ -24,7 +24,7 @@ const asyncNoop = async () => true;
 
 function presence(over: Partial<Presence> = {}): Presence {
   return {
-    youHere: false, themHere: true, everyoneHere: false,
+    youHere: false, themHere: true, everyoneHere: false, solo: false,
     backend: 'local', pending: false, setAtSpot: noop, ...over,
   };
 }
@@ -61,6 +61,14 @@ describe('every screen renders', () => {
 
   it('approach, far away', () =>
     draw(withPosition(<Approach capsule={DEMO_CAPSULE} presence={presence()} onBack={noop} onRetake={noop} />, 5000)));
+
+  it('approach on a capsule you sealed alone, which must not mention anyone else', () =>
+    draw(withPosition(
+      <Approach
+        capsule={{ ...DEMO_CAPSULE, openSlot: true }}
+        presence={presence({ youHere: true, themHere: false, solo: true, everyoneHere: true })}
+        onBack={noop} onRetake={noop}
+      />, 8)));
 
   it('approach, at the spot with both present', () =>
     draw(withPosition(
