@@ -159,3 +159,5 @@ gitignored.
 
 All other art, the bottle, the icons, the map and the avatars, is drawn as SVG
 in `src/components/`, so the app ships no image files at all.
+
+Made with Claude Code.
