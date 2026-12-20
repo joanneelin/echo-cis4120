@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { View, Pressable, Image, StyleSheet, useWindowDimensions, ActivityIndicator } from 'react-native';
+import { View, Pressable, Image, StyleSheet, ActivityIndicator } from 'react-native';
+import { useAppWidth } from '../layout';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import Svg, { Path } from 'react-native-svg';
 import { Type } from '../components/Type';
@@ -21,7 +22,7 @@ export function Retake({
   const [permission, requestPermission] = useCameraPermissions();
   const [busy, setBusy] = useState(false);
   const cam = useRef<CameraView>(null);
-  const { width } = useWindowDimensions();
+  const width = useAppWidth();
 
   // The overlay keeps the original's aspect ratio rather than filling the
   // screen, because a stretched reference would make the alignment meaningless.

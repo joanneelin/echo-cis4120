@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { View, ScrollView, Pressable, useWindowDimensions } from 'react-native';
+import { View, ScrollView, Pressable } from 'react-native';
+import { useAppWidth } from '../layout';
 import { useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import { Type, s } from '../components/Type';
 import { T, GUT, TOP } from '../theme';
@@ -28,7 +29,7 @@ export function Approach({
   onRetake: () => void;
 }) {
   const { distanceM, stage } = useDistanceTo(capsule.coord);
-  const { width } = useWindowDimensions();
+  const width = useAppWidth();
 
   const atSpot = stage === 'atSpot';
   const { themHere, solo } = presence;

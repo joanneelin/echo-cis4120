@@ -1,5 +1,10 @@
 import React from 'react';
-import { View, ScrollView, Pressable, useWindowDimensions } from 'react-native';
+import { View, ScrollView, Pressable } from 'react-native';
+import { useAppWidth } from '../layout';
+
+/** Short enough that the list and the seal button fit on one phone screen
+ *  under the map, with no scrolling on a 390 by 844 phone. */
+const MAP_H = 220;
 import { Type, s } from '../components/Type';
 import { T, GUT, TOP } from '../theme';
 import { MapCanvas, MapPin } from '../components/MapCanvas';
@@ -27,7 +32,7 @@ export function Home({
   onCreate: () => void;
   onTakeSlot: (c: OpenCapsule) => void;
 }) {
-  const { width } = useWindowDimensions();
+  const width = useAppWidth();
   // Sorted by actual distance, so the card above the list is the capsule that
   // is really closest rather than whichever row came back first.
   const sorted = useByDistance(capsules);
@@ -61,11 +66,11 @@ export function Home({
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={{ paddingBottom: 30 }}>
-      <View style={{ height: 300 }}>
-        <MapCanvas width={width} height={300} />
-        <MapPin x={width * 0.5} y={150} state={inReach ? 'inReach' : 'sealed'} size={36} />
-        <MapPin x={width * 0.77} y={222} state="sealed" />
-        <MapPin x={width * 0.26} y={258} state="opened" />
+      <View style={{ height: MAP_H }}>
+        <MapCanvas width={width} height={MAP_H} />
+        <MapPin x={width * 0.5} y={MAP_H * 0.5} state={inReach ? 'inReach' : 'sealed'} size={36} />
+        <MapPin x={width * 0.77} y={MAP_H * 0.74} state="sealed" />
+        <MapPin x={width * 0.26} y={MAP_H * 0.86} state="opened" />
 
         <View
           style={{

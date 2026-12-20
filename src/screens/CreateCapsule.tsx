@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import {
   View, ScrollView, Pressable, TextInput, Image, ActivityIndicator,
-  KeyboardAvoidingView, Platform, useWindowDimensions,
+  KeyboardAvoidingView, Platform,
 } from 'react-native';
+import { useAppWidth } from '../layout';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Type, s } from '../components/Type';
 import { Icon, Padlock } from '../components/Icon';
@@ -41,7 +42,7 @@ export function CreateCapsule({
   const [openSlot, setOpenSlot] = useState(false);
   const [slotFor, setSlotFor] = useState<Person | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { width } = useWindowDimensions();
+  const width = useAppWidth();
   const { position, mode } = usePosition();
   const cam = React.useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();

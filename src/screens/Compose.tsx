@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
 import {
-  View, Pressable, TextInput, Modal, useWindowDimensions,
+  View, Pressable, TextInput, Modal,
   KeyboardAvoidingView, Platform,
 } from 'react-native';
+import { useAppWidth, useFrame } from '../layout';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useSharedValue, useAnimatedStyle, runOnJS, withTiming } from 'react-native-reanimated';
 import { Type } from '../components/Type';
@@ -24,7 +25,8 @@ export function Compose({
   onDone: (items: Item[]) => void;
   onBack: () => void;
 }) {
-  const { width } = useWindowDimensions();
+  const width = useAppWidth();
+  const frame = useFrame();
   const canvasW = width - GUT * 2;
   const canvasH = Math.round(canvasW * CANVAS_ASPECT);
 
@@ -54,6 +56,9 @@ export function Compose({
   };
 
   const addItem = (kind: ItemKind, pageX: number, pageY: number) => {
+    // The gesture reports page pixels; the canvas is laid out in app pixels.
+    pageX = (pageX - frame.left) / frame.scale;
+    pageY = (pageY - frame.top) / frame.scale;
     const size = ITEM_SIZE[kind];
     const x = (pageX - GUT - size.w / 2) / canvasW;
     const y = (pageY - canvasTop - size.h / 2) / canvasH;
@@ -188,15 +193,24 @@ function TrayChip({
   onDrop: (k: ItemKind, x: number, y: number) => void;
   onTap: () => void;
 }) {
+  const k = useFrame().scale;
   const dx = useSharedValue(0);
   const dy = useSharedValue(0);
   const dragging = useSharedValue(0);
 
+  // In a browser, letting go of a dragged chip is also a click on it, because
+  // the chip travels under the pointer. Without this a drop added two items:
+  // one where it landed and one in the middle.
+  const dragEnded = useRef(0);
+  const markDragEnded = () => { dragEnded.current = Date.now(); };
+  const press = () => { if (Date.now() - dragEnded.current > 400) onTap(); };
+
   const pan = Gesture.Pan()
     .enabled(!disabled)
     .onStart(() => { dragging.value = 1; })
-    .onUpdate((e) => { dx.value = e.translationX; dy.value = e.translationY; })
+    .onUpdate((e) => { dx.value = e.translationX / k; dy.value = e.translationY / k; })
     .onEnd((e) => {
+      runOnJS(markDragEnded)();
       runOnJS(onDrop)(kind, e.absoluteX, e.absoluteY);
       dragging.value = 0;
       dx.value = 0;
@@ -214,7 +228,7 @@ function TrayChip({
 
   const chip = (
       <AnimatedPressable
-        onPress={onTap}
+        onPress={press}
         disabled={disabled}
         style={[
           {
@@ -254,6 +268,7 @@ function Placed({
   const baseX = canvas.left + item.x * canvas.w;
   const baseY = canvas.top + item.y * canvas.h;
 
+  const k = useFrame().scale;
   const dx = useSharedValue(0);
   const dy = useSharedValue(0);
   const lifted = useSharedValue(0);
@@ -266,9 +281,9 @@ function Placed({
 
   const pan = Gesture.Pan()
     .onStart(() => { lifted.value = 1; })
-    .onUpdate((e) => { dx.value = e.translationX; dy.value = e.translationY; })
+    .onUpdate((e) => { dx.value = e.translationX / k; dy.value = e.translationY / k; })
     .onEnd((e) => {
-      runOnJS(commit)(e.translationX, e.translationY);
+      runOnJS(commit)(e.translationX / k, e.translationY / k);
       lifted.value = 0;
       dx.value = 0;
       dy.value = 0;

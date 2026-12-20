@@ -46,3 +46,6 @@ assets/capsule/
 # editor and agent tooling
 AGENTS.md
 .claude/
+
+# supabase cli
+supabase/.temp/

@@ -8,6 +8,7 @@ import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces';
 import { Caveat_500Medium } from '@expo-google-fonts/caveat';
 
 import { T } from './src/theme';
+import { PHONE, FrameContext, useFrameFor } from './src/layout';
 import { Type } from './src/components/Type';
 import { HelloStyles } from './src/screens/HelloStyles';
 import { Home } from './src/screens/Home';
@@ -57,10 +58,41 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <PositionProvider initialNear={DEMO_CAPSULE.coord} initialMode="manual" initialDistanceM={1200}>
-          <Shell />
+          <PhoneFrame>
+            <Shell />
+          </PhoneFrame>
         </PositionProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
+  );
+}
+
+/** On a phone, the whole screen. In a wide browser window, a phone-sized
+ *  frame scaled to fit the window, so the app looks as it does on a phone and
+ *  the page does not scroll. */
+function PhoneFrame({ children }: { children: React.ReactNode }) {
+  const frame = useFrameFor();
+  if (!frame.framed) {
+    return <FrameContext.Provider value={frame}><View style={{ flex: 1 }}>{children}</View></FrameContext.Provider>;
+  }
+  return (
+    <FrameContext.Provider value={frame}>
+      <View style={{ flex: 1, backgroundColor: T.sand, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: PHONE.w * frame.scale, height: PHONE.h * frame.scale }}>
+          <View
+            style={{
+              width: PHONE.w, height: PHONE.h,
+              transform: [{ scale: frame.scale }], transformOrigin: 'top left',
+              borderRadius: 28, overflow: 'hidden', backgroundColor: T.paper,
+              borderWidth: 1, borderColor: T.line,
+              boxShadow: '0 20px 60px rgba(28, 35, 33, 0.18)',
+            }}
+          >
+            {children}
+          </View>
+        </View>
+      </View>
+    </FrameContext.Provider>
   );
 }
 
@@ -208,7 +240,7 @@ function AccountBar({ auth, backend }: { auth: ReturnType<typeof useAuth>; backe
       }}
     >
       <Type role="meta" color="inkMuted">
-        {backend === 'local' ? 'no backend, nothing will be saved' : `signed in as ${whoAmI(auth.session)}`}
+        {backend === 'local' ? 'demo only, nothing saved' : `signed in as ${whoAmI(auth.session)}`}
       </Type>
       <View style={{ flex: 1 }} />
       {auth.session ? (

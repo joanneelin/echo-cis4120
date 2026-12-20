@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, useWindowDimensions, Pressable, ActivityIndicator } from 'react-native';
+import { View, Pressable, ActivityIndicator } from 'react-native';
+import { useAppWidth, useFrame } from '../layout';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue, useAnimatedStyle, useDerivedValue,
@@ -45,7 +46,8 @@ export function SealCanvas({
   addLayer: (i: { items: Item[]; photoUri: string | null }) => Promise<boolean>;
 }) {
   const sealedLine = solo ? COPY.sealedSolo : COPY.sealed;
-  const { width } = useWindowDimensions();
+  const width = useAppWidth();
+  const k = useFrame().scale;
   const [phase, setPhase] = useState<Phase>('aim');
   const [cork, setCork] = useState<'out' | 'hover' | 'in'>('out');
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -136,7 +138,7 @@ export function SealCanvas({
   const pan = Gesture.Pan()
     .enabled(phase === 'aim')
     .onStart(() => { startX.value = tx.value; startY.value = ty.value; })
-    .onUpdate((e) => { tx.value = startX.value + e.translationX; ty.value = startY.value + e.translationY; })
+    .onUpdate((e) => { tx.value = startX.value + e.translationX / k; ty.value = startY.value + e.translationY / k; })
     .onEnd(() => {
       if (distance.value <= COMMIT_RADIUS) runOnJS(commit)();
       else runOnJS(cancel)();
